@@ -11,5 +11,5 @@ Aplicação desktop leve e multiplataforma em Python + PySide6 (Qt) para downloa
 ## Comandos
 
 - Verificar limite de linhas: `rtk bash scripts/check-file-size.sh`
-- Executar: not yet
+- Executar: `.venv/bin/python -m baixar`
 - Testar: not yet
