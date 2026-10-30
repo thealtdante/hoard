@@ -1,0 +1,32 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# dependencies and build output
+node_modules/
+vendor/
+dist/
+build/
+target/
+.next/
+out/
+coverage/
+
+# editor and logs
+.DS_Store
+Thumbs.db
+*.log
