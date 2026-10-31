@@ -15,6 +15,8 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
+from baixar.window.header import WindowHeader
+
 
 class FramelessWindow(QWidget):
     """OS-agnostic borderless window with anti-aliased rounded corners.
@@ -29,10 +31,11 @@ class FramelessWindow(QWidget):
     BACKGROUND_COLOR = QColor("#000000")
     BORDER_COLOR = QColor("#1E1E1E")
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, title: str = "Baixar", parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._drag_offset: QPoint | None = None
 
+        self.setWindowTitle(title)
         self.setWindowFlags(
             Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint
         )
@@ -42,9 +45,24 @@ class FramelessWindow(QWidget):
         self.setMinimumSize(480, 360)
         self.resize(920, 680)
 
-        self.content_layout = QVBoxLayout(self)
-        self.content_layout.setContentsMargins(1, 1, 1, 1)
+        root_layout = QVBoxLayout(self)
+        root_layout.setContentsMargins(1, 1, 1, 1)
+        root_layout.setSpacing(0)
+
+        self.header = WindowHeader(
+            title=title,
+            resize_margin=self.RESIZE_MARGIN,
+            parent=self,
+        )
+        root_layout.addWidget(self.header)
+
+        self.body = QWidget(self)
+        self.body.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.body.setMouseTracking(True)
+        self.content_layout = QVBoxLayout(self.body)
+        self.content_layout.setContentsMargins(0, 0, 0, 0)
         self.content_layout.setSpacing(0)
+        root_layout.addWidget(self.body, 1)
 
         self._bind_shortcuts()
 
@@ -112,28 +130,16 @@ class FramelessWindow(QWidget):
             super().mousePressEvent(event)
             return
 
-        local_pos = event.position().toPoint()
-        edges = self._edges_at(local_pos)
+        edges = self._edges_at(event.position().toPoint())
         handle = self.windowHandle()
-
         if edges and handle is not None:
             handle.startSystemResize(edges)
             event.accept()
             return
 
-        if handle is not None and handle.startSystemMove():
-            event.accept()
-            return
-
-        self._drag_offset = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
-        event.accept()
+        super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
-        if self._drag_offset is not None and (event.buttons() & Qt.MouseButton.LeftButton):
-            self.move(event.globalPosition().toPoint() - self._drag_offset)
-            event.accept()
-            return
-
         edges = self._edges_at(event.position().toPoint())
         self.setCursor(self._cursor_for_edges(edges))
         super().mouseMoveEvent(event)
@@ -142,17 +148,11 @@ class FramelessWindow(QWidget):
         self._drag_offset = None
         super().mouseReleaseEvent(event)
 
-    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
-        if event.button() == Qt.MouseButton.LeftButton:
-            if self.isMaximized():
-                self.showNormal()
-            else:
-                self.showMaximized()
-            event.accept()
-            return
-        super().mouseDoubleClickEvent(event)
-
     def changeEvent(self, event: QEvent) -> None:
-        if event.type() == QEvent.Type.WindowStateChange:
+        if event.type() in (
+            QEvent.Type.WindowStateChange,
+            QEvent.Type.ActivationChange,
+        ):
+            self.header.sync_window_state()
             self.update()
         super().changeEvent(event)
