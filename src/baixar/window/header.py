@@ -6,11 +6,48 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import (
     QAbstractButton,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QSizePolicy,
     QWidget,
 )
+
+
+class _AppLogoIcon(QWidget):
+    """Minimal monochrome vector logo mark for Hoard (archive tray + arrow)."""
+
+    SIZE = 20
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(self.SIZE, self.SIZE)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        del event
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        pen = QPen(
+            QColor("#F2F2F2"),
+            1.7,
+            Qt.PenStyle.SolidLine,
+            Qt.PenCapStyle.RoundCap,
+            Qt.PenJoinStyle.RoundJoin,
+        )
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
+        # Downward arrow shaft + chevron
+        painter.drawLine(QPointF(10.0, 3.0), QPointF(10.0, 12.2))
+        painter.drawLine(QPointF(6.5, 9.0), QPointF(10.0, 12.5))
+        painter.drawLine(QPointF(13.5, 9.0), QPointF(10.0, 12.5))
+
+        # Minimal open vault/tray base
+        painter.drawLine(QPointF(3.5, 13.0), QPointF(3.5, 16.0))
+        painter.drawLine(QPointF(3.5, 16.0), QPointF(16.5, 16.0))
+        painter.drawLine(QPointF(16.5, 16.0), QPointF(16.5, 13.0))
 
 
 class _WindowDotButton(QAbstractButton):
@@ -142,14 +179,14 @@ class _WindowControlsGroup(QWidget):
 
 
 class WindowHeader(QWidget):
-    """Minimal dark header bar with drag, double-click maximize, and controls."""
+    """Minimal dark header bar with logo on left, centered title, and controls."""
 
     HEIGHT = 46
     BORDER_COLOR = QColor("#181818")
 
     def __init__(
         self,
-        title: str = "Baixar",
+        title: str = "Hoard",
         resize_margin: int = 6,
         parent: QWidget | None = None,
     ) -> None:
@@ -161,40 +198,42 @@ class WindowHeader(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setMouseTracking(True)
 
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(16, 0, 14, 0)
-        layout.setSpacing(10)
+        grid = QGridLayout(self)
+        grid.setContentsMargins(16, 0, 14, 0)
+        grid.setSpacing(0)
 
-        self.left_layout = QHBoxLayout()
+        left_container = QWidget(self)
+        left_container.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.left_layout = QHBoxLayout(left_container)
         self.left_layout.setContentsMargins(0, 0, 0, 0)
-        self.left_layout.setSpacing(8)
+        self.left_layout.setSpacing(10)
+        self._logo = _AppLogoIcon(left_container)
+        self.left_layout.addWidget(self._logo)
 
-        self._brand_label = QLabel(title, self)
-        self._brand_label.setStyleSheet(
-            "color: #F2F2F2; font-size: 13px; font-weight: 600; background: transparent;"
+        self._title_label = QLabel(title, self)
+        self._title_label.setStyleSheet(
+            "color: #F2F2F2; font-size: 13px; font-weight: 600;"
+            " letter-spacing: 0.4px; background: transparent;"
         )
-        self._brand_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self.left_layout.addWidget(self._brand_label)
+        self._title_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
-        self.center_layout = QHBoxLayout()
-        self.center_layout.setContentsMargins(0, 0, 0, 0)
-        self.center_layout.setSpacing(6)
-
-        self.right_layout = QHBoxLayout()
+        right_container = QWidget(self)
+        right_container.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.right_layout = QHBoxLayout(right_container)
         self.right_layout.setContentsMargins(0, 0, 0, 0)
-        self.right_layout.setSpacing(8)
+        self.right_layout.setSpacing(10)
 
-        self._controls = _WindowControlsGroup(self)
+        self._controls = _WindowControlsGroup(right_container)
         self._controls.minimize_clicked.connect(self._on_minimize)
         self._controls.maximize_clicked.connect(self._on_toggle_maximize)
         self._controls.close_clicked.connect(self._on_close)
+        self.right_layout.addWidget(self._controls, 0, Qt.AlignmentFlag.AlignVCenter)
 
-        layout.addLayout(self.left_layout)
-        layout.addStretch(1)
-        layout.addLayout(self.center_layout)
-        layout.addStretch(1)
-        layout.addLayout(self.right_layout)
-        layout.addWidget(self._controls, 0, Qt.AlignmentFlag.AlignVCenter)
+        # Span all 3 columns for true mathematical horizontal centering.
+        grid.addWidget(self._title_label, 0, 0, 1, 3, Qt.AlignmentFlag.AlignCenter)
+        grid.addWidget(left_container, 0, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        grid.addWidget(right_container, 0, 2, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        grid.setColumnStretch(1, 1)
 
     def sync_window_state(self) -> None:
         win = self.window()

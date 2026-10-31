@@ -21,11 +21,10 @@ def _center_on_screen(window: FramelessWindow) -> None:
 
 def main() -> int:
     app = QApplication(sys.argv)
-    app.setApplicationName("Baixar")
-    app.setOrganizationName("Baixar")
+    app.setApplicationName("Hoard")
+    app.setOrganizationName("Hoard")
 
-    window = FramelessWindow()
-    window.setWindowTitle("Baixar")
+    window = FramelessWindow(title="Hoard")
     _center_on_screen(window)
     window.show()
 

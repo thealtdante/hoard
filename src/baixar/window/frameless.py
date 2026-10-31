@@ -31,7 +31,7 @@ class FramelessWindow(QWidget):
     BACKGROUND_COLOR = QColor("#000000")
     BORDER_COLOR = QColor("#1E1E1E")
 
-    def __init__(self, title: str = "Baixar", parent: QWidget | None = None) -> None:
+    def __init__(self, title: str = "Hoard", parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._drag_offset: QPoint | None = None
 
