@@ -15,6 +15,9 @@ from baixar.deps.types import DepResult, DepStatus
 class DepCheckWorker(QThread):
     """Checks all dependencies asynchronously and emits live per-item updates."""
 
+    INITIAL_DELAY_SEC = 0.25
+    MIN_STEP_SEC = 0.28
+
     item_updated = Signal(object)
     progress_changed = Signal(int, int)
     completed = Signal(list)
@@ -23,6 +26,8 @@ class DepCheckWorker(QThread):
         bin_dir = managed_bin_dir()
         total = len(DEPENDENCY_SPECS)
         results: list[DepResult] = []
+
+        time.sleep(self.INITIAL_DELAY_SEC)
 
         for idx, spec in enumerate(DEPENDENCY_SPECS):
             if self.isInterruptionRequested():
@@ -37,9 +42,11 @@ class DepCheckWorker(QThread):
                     detail="verificando...",
                 )
             )
+            started = time.monotonic()
             result = check_dependency(spec, bin_dir)
-            # Brief pacing so each step is visibly legible in the setup UI
-            time.sleep(0.08)
+            remaining = self.MIN_STEP_SEC - (time.monotonic() - started)
+            if remaining > 0:
+                time.sleep(remaining)
             results.append(result)
             self.item_updated.emit(result)
             self.progress_changed.emit(idx + 1, total)

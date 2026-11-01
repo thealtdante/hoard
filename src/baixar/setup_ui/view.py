@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -62,7 +62,7 @@ class SetupView(QWidget):
         panel_layout.addWidget(self._subtitle)
 
         self._progress = QProgressBar(panel)
-        self._progress.setRange(0, len(DEPENDENCY_SPECS))
+        self._progress.setRange(0, 1000)
         self._progress.setValue(0)
         self._progress.setTextVisible(False)
         self._progress.setFixedHeight(4)
@@ -70,6 +70,9 @@ class SetupView(QWidget):
             "QProgressBar { background: #161616; border: none; border-radius: 2px; }"
             "QProgressBar::chunk { background: #EDEDED; border-radius: 2px; }"
         )
+        self._progress_anim = QPropertyAnimation(self._progress, b"value", self)
+        self._progress_anim.setDuration(220)
+        self._progress_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         panel_layout.addWidget(self._progress)
 
         list_frame = QFrame(panel)
@@ -160,8 +163,7 @@ class SetupView(QWidget):
         self._results.clear()
         self._title.setText("Verificando dependências...")
         self._subtitle.setText("Analisando ferramentas do sistema e do ambiente local do Hoard.")
-        self._progress.setRange(0, len(DEPENDENCY_SPECS))
-        self._progress.setValue(0)
+        self._set_progress(0, animate=False)
         self._set_busy(True)
 
         for spec in DEPENDENCY_SPECS:
@@ -188,18 +190,27 @@ class SetupView(QWidget):
         for row in self._rows.values():
             row.set_busy(busy)
 
+    def _set_progress(self, value: int, animate: bool = True) -> None:
+        clamped = max(0, min(1000, value))
+        self._progress_anim.stop()
+        if not animate:
+            self._progress.setValue(clamped)
+            return
+        self._progress_anim.setStartValue(self._progress.value())
+        self._progress_anim.setEndValue(clamped)
+        self._progress_anim.start()
+
     def _on_item_updated(self, result: DepResult) -> None:
         self._results[result.key] = result
         row = self._rows.get(result.key)
         if row is not None:
             row.apply_result(result)
         if result.status == DepStatus.INSTALLING and result.progress is not None:
-            self._progress.setRange(0, 100)
-            self._progress.setValue(result.progress)
+            self._set_progress(result.progress * 10)
 
     def _on_check_progress(self, current: int, total: int) -> None:
-        self._progress.setRange(0, total)
-        self._progress.setValue(current)
+        if total > 0:
+            self._set_progress(int((current / total) * 1000))
 
     def _on_check_completed(self, results: list[DepResult]) -> None:
         for res in results:
@@ -229,8 +240,7 @@ class SetupView(QWidget):
 
         self._title.setText("Instalando dependências...")
         self._subtitle.setText("Baixando binários portáveis para o diretório local do Hoard.")
-        self._progress.setRange(0, 100)
-        self._progress.setValue(0)
+        self._set_progress(0, animate=False)
         self._set_busy(True)
 
         self._install_worker = DepInstallWorker(keys, self)
@@ -252,8 +262,8 @@ class SetupView(QWidget):
             r for r in self._results.values() if r.required and r.status != DepStatus.OK
         ]
 
-        self._progress.setRange(0, total)
-        self._progress.setValue(total if not missing_req else ok_count)
+        target = 1000 if not missing_req else int((ok_count / max(1, total)) * 1000)
+        self._set_progress(target)
 
         if not missing_req:
             self._title.setText("Tudo pronto")
