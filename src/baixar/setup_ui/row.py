@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
 from baixar.deps import DepResult, DepSpec, DepStatus
 
-_INSTALLABLE_KEYS = frozenset({"yt-dlp", "ffmpeg", "ffprobe", "mutagen", "js_runtime"})
+_INSTALLABLE_KEYS = frozenset({"yt-dlp", "ffmpeg", "ffprobe", "mutagen", "js_runtime", "aria2"})
 
 
 class _StatusIcon(QWidget):
@@ -147,7 +147,7 @@ class DepRowWidget(QWidget):
         )
 
         can_install = self.spec.key in _INSTALLABLE_KEYS
-        if result.status == DepStatus.MISSING and can_install:
+        if result.status in (DepStatus.MISSING, DepStatus.OPTIONAL_MISSING) and can_install:
             self._action_btn.setText("Instalar")
             self._action_btn.setEnabled(True)
             self._action_btn.show()

@@ -153,6 +153,25 @@ def _install_mutagen(on_progress: ProgressCallback | None) -> None:
         on_progress(100)
 
 
+def _install_aria2(bin_dir: Path, on_progress: ProgressCallback | None) -> None:
+    os_name, arch = platform_target()
+    url = {
+        ("linux", "x86_64"): "https://github.com/q3aql/aria2-static-builds/releases/download/v1.37.0/aria2-1.37.0-linux-gnu-64bit-build1.tar.bz2",
+        ("linux", "arm64"): "https://github.com/q3aql/aria2-static-builds/releases/download/v1.37.0/aria2-1.37.0-linux-gnu-arm-rbpi-build1.tar.bz2",
+        ("darwin", "x86_64"): "https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-osx-darwin.tar.bz2",
+        ("darwin", "arm64"): "https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-osx-darwin.tar.bz2",
+        ("windows", "x86_64"): "https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip",
+    }.get((os_name, arch))
+    if not url:
+        raise RuntimeError(f"Plataforma não suportada para aria2: {os_name}/{arch}")
+
+    suffix = ".zip" if url.endswith(".zip") else ".tar.bz2"
+    with tempfile.TemporaryDirectory(prefix="hoard-aria2-") as tmp:
+        archive = Path(tmp) / f"aria2{suffix}"
+        _download_file(url, archive, on_progress)
+        _extract_binaries(archive, ("aria2c",), bin_dir)
+
+
 def install_dependency(key: str, on_progress: ProgressCallback | None = None) -> None:
     """Install a supported dependency into Hoard's managed bin dir or venv."""
     bin_dir = managed_bin_dir()
@@ -164,5 +183,7 @@ def install_dependency(key: str, on_progress: ProgressCallback | None = None) ->
         _install_deno(bin_dir, on_progress)
     elif key == "mutagen":
         _install_mutagen(on_progress)
+    elif key == "aria2":
+        _install_aria2(bin_dir, on_progress)
     else:
         raise RuntimeError(f"Instalação automática indisponível para '{key}' nesta plataforma.")

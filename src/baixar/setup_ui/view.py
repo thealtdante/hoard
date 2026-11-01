@@ -75,25 +75,14 @@ class SetupView(QWidget):
         self._progress_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         panel_layout.addWidget(self._progress)
 
-        list_frame = QFrame(panel)
-        list_frame.setObjectName("DepListFrame")
-        list_frame.setStyleSheet(
-            "QFrame#DepListFrame {"
-            "  background: #070707; border: 1px solid #1A1A1A; border-radius: 10px;"
-            "}"
-        )
-        list_layout = QVBoxLayout(list_frame)
-        list_layout.setContentsMargins(0, 4, 0, 4)
-        list_layout.setSpacing(0)
+        req_specs = [s for s in DEPENDENCY_SPECS if s.required]
+        opt_specs = [s for s in DEPENDENCY_SPECS if not s.required]
 
-        total = len(DEPENDENCY_SPECS)
-        for idx, spec in enumerate(DEPENDENCY_SPECS):
-            row = DepRowWidget(spec, show_divider=(idx < total - 1), parent=list_frame)
-            row.install_requested.connect(self._install_single)
-            self._rows[spec.key] = row
-            list_layout.addWidget(row)
+        panel_layout.addWidget(self._build_section_label("ESSENCIAIS", panel))
+        panel_layout.addWidget(self._build_group_frame(req_specs, panel))
 
-        panel_layout.addWidget(list_frame)
+        panel_layout.addWidget(self._build_section_label("OPCIONAIS", panel))
+        panel_layout.addWidget(self._build_group_frame(opt_specs, panel))
 
         actions = QHBoxLayout()
         actions.setContentsMargins(0, 4, 0, 0)
@@ -116,7 +105,7 @@ class SetupView(QWidget):
 
         actions.addStretch(1)
 
-        self._install_all_btn = QPushButton("Instalar faltantes", panel)
+        self._install_all_btn = QPushButton("Instalar essenciais", panel)
         self._install_all_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._install_all_btn.setFixedHeight(32)
         self._install_all_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -155,6 +144,34 @@ class SetupView(QWidget):
 
         outer.addLayout(center_row)
         outer.addStretch(1)
+
+    def _build_section_label(self, text: str, parent: QWidget) -> QLabel:
+        label = QLabel(text, parent)
+        label.setStyleSheet(
+            "color: #5C5C5C; font-size: 10px; font-weight: 600;"
+            " letter-spacing: 1.0px; padding-top: 2px; background: transparent;"
+        )
+        return label
+
+    def _build_group_frame(self, specs: list, parent: QWidget) -> QFrame:
+        frame = QFrame(parent)
+        frame.setObjectName("DepListFrame")
+        frame.setStyleSheet(
+            "QFrame#DepListFrame {"
+            "  background: #070707; border: 1px solid #1A1A1A; border-radius: 10px;"
+            "}"
+        )
+        layout = QVBoxLayout(frame)
+        layout.setContentsMargins(0, 2, 0, 2)
+        layout.setSpacing(0)
+
+        total = len(specs)
+        for idx, spec in enumerate(specs):
+            row = DepRowWidget(spec, show_divider=(idx < total - 1), parent=frame)
+            row.install_requested.connect(self._install_single)
+            self._rows[spec.key] = row
+            layout.addWidget(row)
+        return frame
 
     def start_check(self) -> None:
         if self._is_busy():
@@ -261,19 +278,27 @@ class SetupView(QWidget):
         missing_req = [
             r for r in self._results.values() if r.required and r.status != DepStatus.OK
         ]
+        missing_opt = [
+            r for r in self._results.values() if not r.required and r.status != DepStatus.OK
+        ]
 
         target = 1000 if not missing_req else int((ok_count / max(1, total)) * 1000)
         self._set_progress(target)
 
         if not missing_req:
             self._title.setText("Tudo pronto")
-            self._subtitle.setText(f"{ok_count} de {total} dependências disponíveis no ambiente.")
+            if missing_opt:
+                self._subtitle.setText(
+                    "Essenciais verificados. Itens opcionais podem ser instalados agora ou depois."
+                )
+            else:
+                self._subtitle.setText(f"Todas as {total} dependências estão prontas no ambiente.")
             self._install_all_btn.hide()
             self._continue_btn.setEnabled(True)
         else:
             count = len(missing_req)
-            word = "dependência obrigatória pendente" if count == 1 else "dependências obrigatórias pendentes"
-            self._title.setText("Dependências pendentes")
+            word = "item essencial pendente" if count == 1 else "itens essenciais pendentes"
+            self._title.setText("Faltam dependências essenciais")
             self._subtitle.setText(f"{count} {word}. Instale em 1 clique para continuar.")
             self._install_all_btn.show()
             self._continue_btn.setEnabled(False)

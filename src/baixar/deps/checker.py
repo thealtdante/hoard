@@ -13,11 +13,11 @@ from baixar.deps.types import DepResult, DepSpec, DepStatus
 
 DEPENDENCY_SPECS: tuple[DepSpec, ...] = (
     DepSpec("yt-dlp", "yt-dlp", required=True, description="Motor de download"),
-    DepSpec("ffmpeg", "ffmpeg", required=True, description="Processamento de vídeo/áudio"),
+    DepSpec("ffmpeg", "ffmpeg", required=True, description="Vídeo HD/4K e conversões"),
     DepSpec("ffprobe", "ffprobe", required=True, description="Inspeção de mídia"),
-    DepSpec("mutagen", "mutagen", required=True, description="Metadados e capas"),
-    DepSpec("js_runtime", "JS Runtime", required=True, description="node / deno / qjs / bun"),
-    DepSpec("aria2", "aria2 (Turbo)", required=False, description="Acelerador opcional"),
+    DepSpec("js_runtime", "JS Runtime", required=False, description="node / deno / qjs / bun"),
+    DepSpec("mutagen", "mutagen", required=False, description="Capas e metadados em áudio"),
+    DepSpec("aria2", "aria2 (Turbo)", required=False, description="Acelerador multi-conexão"),
 )
 
 _JS_RUNTIMES: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -120,9 +120,9 @@ def _check_mutagen(spec: DepSpec) -> DepResult:
     return DepResult(
         key=spec.key,
         label=spec.label,
-        status=DepStatus.MISSING,
+        status=DepStatus.MISSING if spec.required else DepStatus.OPTIONAL_MISSING,
         required=spec.required,
-        detail="não encontrado",
+        detail="não encontrado" if spec.required else "opcional",
     )
 
 
@@ -147,9 +147,9 @@ def _check_js_runtime(spec: DepSpec, bin_dir: Path) -> DepResult:
     return DepResult(
         key=spec.key,
         label=spec.label,
-        status=DepStatus.MISSING,
+        status=DepStatus.MISSING if spec.required else DepStatus.OPTIONAL_MISSING,
         required=spec.required,
-        detail="nenhum runtime (node/deno/qjs/bun)",
+        detail="não encontrado" if spec.required else "opcional",
     )
 
 
