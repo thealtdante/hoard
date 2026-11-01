@@ -1,0 +1,169 @@
+"""Adaptive drag slider for selecting video or audio download quality."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
+
+
+@dataclass(frozen=True)
+class QualityOption:
+    code: str
+    short_label: str
+    detail_label: str
+
+
+VIDEO_QUALITIES: tuple[QualityOption, ...] = (
+    QualityOption("360p", "360p", "360p · Compacto"),
+    QualityOption("480p", "480p", "480p · SD"),
+    QualityOption("720p", "720p", "720p · HD"),
+    QualityOption("1080p", "1080p", "1080p · Full HD"),
+    QualityOption("1440p", "1440p", "1440p · 2K"),
+    QualityOption("2160p", "4K", "2160p · 4K UHD"),
+    QualityOption("best", "Melhor", "Máxima disponível"),
+)
+
+LOSSY_AUDIO_QUALITIES: tuple[QualityOption, ...] = (
+    QualityOption("96k", "96k", "96 kbps · Leve"),
+    QualityOption("128k", "128k", "128 kbps · Padrão"),
+    QualityOption("192k", "192k", "192 kbps · Boa"),
+    QualityOption("256k", "256k", "256 kbps · Muito boa"),
+    QualityOption("320k", "320k", "320 kbps · Alta"),
+    QualityOption("best", "Melhor", "Máxima disponível"),
+)
+
+LOSSLESS_AUDIO_QUALITIES: tuple[QualityOption, ...] = (
+    QualityOption("16bit", "16-bit", "16-bit · 44.1 kHz (CD)"),
+    QualityOption("24bit", "24-bit", "24-bit · 48 kHz (Studio)"),
+    QualityOption("best", "Original", "Original · Sem perdas"),
+)
+
+_SLIDER_STYLE = (
+    "QSlider::groove:horizontal {"
+    "  height: 4px; background: #1A1A1A; border-radius: 2px;"
+    "}"
+    "QSlider::sub-page:horizontal {"
+    "  height: 4px; background: #EDEDED; border-radius: 2px;"
+    "}"
+    "QSlider::handle:horizontal {"
+    "  background: #FFFFFF; border: 2px solid #000000;"
+    "  width: 14px; height: 14px; margin: -6px 0; border-radius: 8px;"
+    "}"
+    "QSlider::handle:horizontal:hover {"
+    "  background: #FFFFFF; border-color: #2A2A2A;"
+    "}"
+)
+
+
+class QualitySlider(QWidget):
+    """Draggable quality slider that adapts its scale to Video / Audio format."""
+
+    quality_changed = Signal(object)
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._options: tuple[QualityOption, ...] = VIDEO_QUALITIES
+        self._tick_labels: list[QLabel] = []
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
+
+        header = QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+
+        title = QLabel("QUALIDADE", self)
+        title.setStyleSheet(
+            "color: #5C5C5C; font-size: 10px; font-weight: 600;"
+            " letter-spacing: 1.0px; background: transparent;"
+        )
+        header.addWidget(title)
+        header.addStretch(1)
+
+        self._value_badge = QLabel("", self)
+        self._value_badge.setStyleSheet(
+            "color: #F2F2F2; font-size: 12px; font-weight: 600; background: transparent;"
+        )
+        header.addWidget(self._value_badge)
+        layout.addLayout(header)
+
+        self._slider = QSlider(Qt.Orientation.Horizontal, self)
+        self._slider.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._slider.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._slider.setSingleStep(1)
+        self._slider.setPageStep(1)
+        self._slider.setStyleSheet(_SLIDER_STYLE)
+        self._slider.valueChanged.connect(self._on_value_changed)
+        layout.addWidget(self._slider)
+
+        self._ticks_container = QWidget(self)
+        self._ticks_layout = QHBoxLayout(self._ticks_container)
+        self._ticks_layout.setContentsMargins(0, 0, 0, 0)
+        self._ticks_layout.setSpacing(0)
+        layout.addWidget(self._ticks_container)
+
+        self.set_mode_and_format("video", "MP4")
+
+    @property
+    def current_option(self) -> QualityOption:
+        idx = max(0, min(len(self._options) - 1, self._slider.value()))
+        return self._options[idx]
+
+    def set_mode_and_format(self, mode: str, fmt: str) -> None:
+        if mode == "video":
+            options = VIDEO_QUALITIES
+            default_idx = 3  # 1080p
+        elif fmt.upper() in ("FLAC", "WAV"):
+            options = LOSSLESS_AUDIO_QUALITIES
+            default_idx = 2  # Original
+        else:
+            options = LOSSY_AUDIO_QUALITIES
+            default_idx = 4  # 320k
+
+        self._options = options
+        self._slider.blockSignals(True)
+        self._slider.setRange(0, len(options) - 1)
+        self._slider.setValue(default_idx)
+        self._slider.blockSignals(False)
+
+        self._rebuild_ticks()
+        self._sync_labels()
+        self.quality_changed.emit(self.current_option)
+
+    def _rebuild_ticks(self) -> None:
+        self._tick_labels.clear()
+        while self._ticks_layout.count():
+            item = self._ticks_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+        last = len(self._options) - 1
+        for idx, opt in enumerate(self._options):
+            lbl = QLabel(opt.short_label, self._ticks_container)
+            if idx == 0:
+                lbl.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+            elif idx == last:
+                lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            else:
+                lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self._tick_labels.append(lbl)
+            self._ticks_layout.addWidget(lbl, 1)
+
+    def _on_value_changed(self, _value: int) -> None:
+        self._sync_labels()
+        self.quality_changed.emit(self.current_option)
+
+    def _sync_labels(self) -> None:
+        active_idx = self._slider.value()
+        opt = self.current_option
+        self._value_badge.setText(opt.detail_label)
+
+        for idx, lbl in enumerate(self._tick_labels):
+            color = "#EDEDED" if idx == active_idx else "#4D4D4D"
+            weight = "600" if idx == active_idx else "400"
+            lbl.setStyleSheet(
+                f"color: {color}; font-size: 11px; font-weight: {weight}; background: transparent;"
+            )

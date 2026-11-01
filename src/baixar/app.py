@@ -5,8 +5,9 @@ from __future__ import annotations
 import sys
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QStackedWidget
 
+from baixar.home_ui import HomeView
 from baixar.setup_ui import SetupView
 from baixar.window import FramelessWindow
 
@@ -27,8 +28,19 @@ def main() -> int:
     app.setOrganizationName("Hoard")
 
     window = FramelessWindow(title="Hoard")
-    setup_view = SetupView(parent=window.body)
-    window.content_layout.addWidget(setup_view)
+    stack = QStackedWidget(window.body)
+    window.content_layout.addWidget(stack)
+
+    setup_view = SetupView(parent=stack)
+    home_view = HomeView(parent=stack)
+    stack.addWidget(setup_view)
+    stack.addWidget(home_view)
+
+    def _open_home(_results: dict) -> None:
+        stack.setCurrentWidget(home_view)
+        home_view.focus_input()
+
+    setup_view.setup_completed.connect(_open_home)
 
     _center_on_screen(window)
     window.show()
