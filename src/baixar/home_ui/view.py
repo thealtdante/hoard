@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from baixar.home_ui.format_picker import FormatPicker
+from baixar.home_ui.pixel_logo import PixelHoardLogo
 from baixar.home_ui.quality_slider import QualitySlider
 
 
@@ -39,6 +40,11 @@ class HomeView(QWidget):
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(16)
+
+        # 0. Pixel-art HOARD wordmark
+        logo = PixelHoardLogo(panel)
+        layout.addWidget(logo, 0, Qt.AlignmentFlag.AlignHCenter)
+        layout.addSpacing(8)
 
         # 1. URL input box with inline Paste / Clear action
         input_frame = QFrame(panel)
