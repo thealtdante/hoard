@@ -50,8 +50,8 @@ class HomeView(QWidget):
         layout.setSpacing(16)
 
         # 0. Pixel-art HOARD wordmark
-        logo = PixelHoardLogo(panel)
-        layout.addWidget(logo, 0, Qt.AlignmentFlag.AlignHCenter)
+        self._logo = PixelHoardLogo(panel)
+        layout.addWidget(self._logo, 0, Qt.AlignmentFlag.AlignHCenter)
         layout.addSpacing(8)
 
         # 1. URL input box with inline Paste / Clear action
@@ -180,6 +180,7 @@ class HomeView(QWidget):
         root.addWidget(footer)
 
     def focus_input(self) -> None:
+        self._logo.play_intro()
         self._url_input.setFocus()
 
     def _on_url_changed(self, text: str) -> None:
@@ -199,6 +200,7 @@ class HomeView(QWidget):
             pasted = clipboard.text().strip()
             if pasted:
                 self._url_input.setText(pasted)
+                self._logo.trigger_pulse()
 
     def _on_download_clicked(self) -> None:
         url = self._url_input.text().strip()
@@ -208,6 +210,7 @@ class HomeView(QWidget):
             self._url_input.setFocus()
             return
 
+        self._logo.trigger_pulse()
         mode = self._format_picker.current_mode
         fmt = self._format_picker.current_format
         quality = self._quality_slider.current_option
