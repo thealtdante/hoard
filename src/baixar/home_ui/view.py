@@ -17,17 +17,24 @@ from PySide6.QtWidgets import (
 from baixar.home_ui.format_picker import FormatPicker
 from baixar.home_ui.pixel_logo import PixelHoardLogo
 from baixar.home_ui.quality_slider import QualitySlider
+from baixar.settings_ui import GearIconButton
 
 
 class HomeView(QWidget):
     """Minimal pure-black download screen: URL input, formats, quality slider, Download."""
 
     download_requested = Signal(str, str, str, str)
+    settings_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
 
-        outer = QVBoxLayout(self)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+
+        content = QWidget(self)
+        outer = QVBoxLayout(content)
         outer.setContentsMargins(32, 24, 32, 24)
         outer.addStretch(1)
 
@@ -149,6 +156,27 @@ class HomeView(QWidget):
 
         outer.addLayout(center_row)
         outer.addStretch(1)
+        root.addWidget(content, 1)
+
+        # Slim bottom footer with gear icon on the left
+        footer = QFrame(self)
+        footer.setObjectName("HomeFooter")
+        footer.setFixedHeight(38)
+        footer.setStyleSheet(
+            "QFrame#HomeFooter {"
+            "  background: transparent; border: none; border-top: 1px solid #141414;"
+            "}"
+        )
+        footer_layout = QHBoxLayout(footer)
+        footer_layout.setContentsMargins(10, 0, 12, 0)
+        footer_layout.setSpacing(8)
+
+        self._settings_btn = GearIconButton(footer)
+        self._settings_btn.clicked.connect(self.settings_requested.emit)
+        footer_layout.addWidget(self._settings_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        footer_layout.addStretch(1)
+
+        root.addWidget(footer)
 
     def focus_input(self) -> None:
         self._url_input.setFocus()

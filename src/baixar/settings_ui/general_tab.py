@@ -1,0 +1,171 @@
+"""General settings tab: destination folder, quality preference, and Turbo mode."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import QStandardPaths, Qt, Signal
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFileDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QVBoxLayout,
+    QWidget,
+)
+
+from baixar.settings_ui.widgets import FolderIconButton, ToggleSwitch
+
+QUALITY_PRESETS: tuple[tuple[str, str], ...] = (
+    ("best", "Melhor disponível"),
+    ("2160p", "4K (2160p)"),
+    ("1440p", "2K (1440p)"),
+    ("1080p", "Full HD (1080p)"),
+    ("720p", "HD (720p)"),
+    ("480p", "SD (480p)"),
+)
+
+
+def default_downloads_dir() -> Path:
+    """Resolve the user's Downloads directory dynamically across all OSes."""
+    loc = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation)
+    return Path(loc) if loc else (Path.home() / "Downloads")
+
+
+class GeneralSettingsTab(QWidget):
+    """General preferences pane inside the Settings modal."""
+
+    download_dir_changed = Signal(Path)
+    quality_pref_changed = Signal(str)
+    turbo_changed = Signal(bool)
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._download_dir = default_downloads_dir()
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(18)
+
+        # 1. Salvar em
+        save_block = QVBoxLayout()
+        save_block.setSpacing(6)
+        save_block.addWidget(self._make_label("Salvar em"))
+
+        path_row = QHBoxLayout()
+        path_row.setSpacing(8)
+
+        self._path_edit = QLineEdit(str(self._download_dir), self)
+        self._path_edit.setReadOnly(True)
+        self._path_edit.setFixedHeight(32)
+        self._path_edit.setToolTip(str(self._download_dir))
+        self._path_edit.setStyleSheet(
+            "QLineEdit {"
+            "  background: #0F0F0F; color: #CFCFCF; border: 1px solid #222222;"
+            "  border-radius: 7px; padding: 0 10px; font-size: 12px;"
+            "}"
+        )
+        path_row.addWidget(self._path_edit, 1)
+
+        self._folder_btn = FolderIconButton(self)
+        self._folder_btn.clicked.connect(self._pick_folder)
+        path_row.addWidget(self._folder_btn)
+
+        save_block.addLayout(path_row)
+        layout.addLayout(save_block)
+
+        layout.addWidget(self._make_divider())
+
+        # 2. Preferências de qualidade
+        qual_block = QVBoxLayout()
+        qual_block.setSpacing(6)
+        qual_block.addWidget(self._make_label("Preferências de qualidade"))
+
+        self._quality_combo = QComboBox(self)
+        self._quality_combo.setFixedHeight(32)
+        self._quality_combo.setCursor(Qt.CursorShape.PointingHandCursor)
+        for code, text in QUALITY_PRESETS:
+            self._quality_combo.addItem(text, code)
+        self._quality_combo.setCurrentIndex(3)  # Full HD (1080p)
+        self._quality_combo.setStyleSheet(
+            "QComboBox {"
+            "  background: #0F0F0F; color: #E5E5E5; border: 1px solid #222222;"
+            "  border-radius: 7px; padding: 0 10px; font-size: 12px;"
+            "}"
+            "QComboBox:hover { border-color: #363636; }"
+            "QComboBox::drop-down { border: none; width: 24px; }"
+            "QComboBox QAbstractItemView {"
+            "  background: #111111; color: #E5E5E5; border: 1px solid #262626;"
+            "  selection-background-color: #242424; selection-color: #FFFFFF;"
+            "  outline: none;"
+            "}"
+        )
+        self._quality_combo.currentIndexChanged.connect(self._on_quality_changed)
+        qual_block.addWidget(self._quality_combo)
+        layout.addLayout(qual_block)
+
+        layout.addWidget(self._make_divider())
+
+        # 3. Usar modo Turbo quando disponível
+        turbo_row = QHBoxLayout()
+        turbo_row.setSpacing(12)
+
+        turbo_text = QVBoxLayout()
+        turbo_text.setSpacing(2)
+        turbo_text.addWidget(self._make_label("Usar modo Turbo quando disponível"))
+
+        turbo_desc = QLabel("Acelera downloads com múltiplas conexões via aria2c.", self)
+        turbo_desc.setStyleSheet("color: #666666; font-size: 11px; background: transparent;")
+        turbo_text.addWidget(turbo_desc)
+
+        turbo_row.addLayout(turbo_text, 1)
+
+        self._turbo_toggle = ToggleSwitch(checked=True, parent=self)
+        self._turbo_toggle.toggled.connect(self.turbo_changed.emit)
+        turbo_row.addWidget(self._turbo_toggle, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        layout.addLayout(turbo_row)
+        layout.addStretch(1)
+
+    @property
+    def download_dir(self) -> Path:
+        return self._download_dir
+
+    @property
+    def quality_preference(self) -> str:
+        return str(self._quality_combo.currentData())
+
+    @property
+    def turbo_enabled(self) -> bool:
+        return self._turbo_toggle.isChecked()
+
+    def _make_label(self, text: str) -> QLabel:
+        lbl = QLabel(text, self)
+        lbl.setStyleSheet(
+            "color: #EAEAEA; font-size: 12px; font-weight: 500; background: transparent;"
+        )
+        return lbl
+
+    def _make_divider(self) -> QFrame:
+        line = QFrame(self)
+        line.setFixedHeight(1)
+        line.setStyleSheet("background: #161616; border: none;")
+        return line
+
+    def _pick_folder(self) -> None:
+        chosen = QFileDialog.getExistingDirectory(
+            self,
+            "Escolher pasta de destino",
+            str(self._download_dir),
+        )
+        if not chosen:
+            return
+        self._download_dir = Path(chosen)
+        self._path_edit.setText(str(self._download_dir))
+        self._path_edit.setToolTip(str(self._download_dir))
+        self.download_dir_changed.emit(self._download_dir)
+
+    def _on_quality_changed(self, _index: int) -> None:
+        self.quality_pref_changed.emit(self.quality_preference)

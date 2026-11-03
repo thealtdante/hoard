@@ -8,6 +8,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QStackedWidget
 
 from baixar.home_ui import HomeView
+from baixar.settings_ui import SettingsModal
 from baixar.setup_ui import SetupView
 from baixar.window import FramelessWindow
 
@@ -35,6 +36,9 @@ def main() -> int:
     home_view = HomeView(parent=stack)
     stack.addWidget(setup_view)
     stack.addWidget(home_view)
+
+    settings_modal = SettingsModal(host=window.body)
+    home_view.settings_requested.connect(settings_modal.open_modal)
 
     def _open_home(_results: dict) -> None:
         stack.setCurrentWidget(home_view)
