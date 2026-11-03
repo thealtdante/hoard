@@ -140,15 +140,9 @@ class QualitySlider(QWidget):
             if widget is not None:
                 widget.deleteLater()
 
-        last = len(self._options) - 1
-        for idx, opt in enumerate(self._options):
+        for opt in self._options:
             lbl = QLabel(opt.short_label, self._ticks_container)
-            if idx == 0:
-                lbl.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-            elif idx == last:
-                lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            else:
-                lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self._tick_labels.append(lbl)
             self._ticks_layout.addWidget(lbl, 1)
 

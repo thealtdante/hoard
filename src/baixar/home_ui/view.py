@@ -35,7 +35,8 @@ class HomeView(QWidget):
 
         content = QWidget(self)
         outer = QVBoxLayout(content)
-        outer.setContentsMargins(32, 24, 32, 24)
+        outer.setContentsMargins(32, 16, 32, 16)
+        outer.setSpacing(0)
         outer.addStretch(1)
 
         center_row = QHBoxLayout()
@@ -142,13 +143,13 @@ class HomeView(QWidget):
         self._download_btn.clicked.connect(self._on_download_clicked)
         layout.addWidget(self._download_btn)
 
-        # Subtle feedback line (frontend preview state)
+        # Subtle feedback line (collapsed when empty so vertical center stays exact)
         self._hint_label = QLabel("", panel)
         self._hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._hint_label.setStyleSheet(
             "color: #5C5C5C; font-size: 11px; background: transparent;"
         )
-        self._hint_label.setFixedHeight(18)
+        self._hint_label.hide()
         layout.addWidget(self._hint_label)
 
         center_row.addWidget(panel)
@@ -185,7 +186,8 @@ class HomeView(QWidget):
         has_text = bool(text.strip())
         self._paste_btn.setText("Limpar" if has_text else "Colar")
         if has_text:
-            self._hint_label.setText("")
+            self._hint_label.clear()
+            self._hint_label.hide()
 
     def _on_paste_or_clear(self) -> None:
         if self._url_input.text().strip():
@@ -202,6 +204,7 @@ class HomeView(QWidget):
         url = self._url_input.text().strip()
         if not url:
             self._hint_label.setText("Cole um link acima para iniciar.")
+            self._hint_label.show()
             self._url_input.setFocus()
             return
 
@@ -211,4 +214,5 @@ class HomeView(QWidget):
         self._hint_label.setText(
             f"Selecionado: {fmt} · {quality.detail_label} (backend ainda não conectado)"
         )
+        self._hint_label.show()
         self.download_requested.emit(url, mode, fmt, quality.code)

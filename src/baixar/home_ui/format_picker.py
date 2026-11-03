@@ -143,6 +143,4 @@ class FormatPicker(QWidget):
             chip.setStyleSheet(_CHIP_STYLE)
             chip.clicked.connect(lambda _=False, f=fmt: self._on_format_selected(f))
             self._chip_group.addButton(chip)
-            self._chips_layout.addWidget(chip)
-
-        self._chips_layout.addStretch(1)
+            self._chips_layout.addWidget(chip, 1)
