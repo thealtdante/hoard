@@ -1,0 +1,86 @@
+"""Structured state for yt-dlp Advanced Mode options."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass
+class AdvancedOptions:
+    """User-friendly representation of advanced yt-dlp download options."""
+
+    cookies_source: str = "none"  # none, firefox, chrome, chromium, edge, brave, safari, file
+    cookies_file: str = ""
+    clip_start: str = ""
+    clip_end: str = ""
+    subtitles: bool = False
+    subtitles_lang: str = "pt"  # pt, en, auto
+    embed_subtitles: bool = True
+    embed_metadata: bool = True
+    sponsorblock: bool = False
+    playlist_mode: str = "single"  # single, all
+    playlist_items: str = ""
+    codec_preset: str = "auto"  # auto, compat, compact
+    extra_args: str = ""
+
+    def active_tags(self) -> list[tuple[str, str]]:
+        """Return (key, human_label) pills for every non-default active setting."""
+        tags: list[tuple[str, str]] = []
+
+        if self.cookies_source != "none":
+            if self.cookies_source == "file":
+                tags.append(("cookies", "Cookies: arquivo"))
+            else:
+                tags.append(("cookies", f"Cookies: {self.cookies_source.capitalize()}"))
+
+        if self.clip_start.strip() or self.clip_end.strip():
+            start = self.clip_start.strip() or "00:00"
+            end = self.clip_end.strip() or "fim"
+            tags.append(("clip", f"Recorte {start}–{end}"))
+
+        if self.subtitles:
+            lang = self.subtitles_lang.upper()
+            tags.append(("subtitles", f"Legendas {lang}"))
+
+        if not self.embed_metadata:
+            tags.append(("metadata", "Sem metadados"))
+
+        if self.sponsorblock:
+            tags.append(("sponsorblock", "SponsorBlock"))
+
+        if self.playlist_mode == "all":
+            items = self.playlist_items.strip()
+            label = f"Playlist ({items})" if items else "Playlist inteira"
+            tags.append(("playlist", label))
+
+        if self.codec_preset == "compat":
+            tags.append(("codec", "H.264 / AAC"))
+        elif self.codec_preset == "compact":
+            tags.append(("codec", "AV1 / VP9"))
+
+        if self.extra_args.strip():
+            tags.append(("extra_args", "Flags extras"))
+
+        return tags
+
+    def clear_tag(self, key: str) -> None:
+        """Reset a single setting group back to its default value."""
+        if key == "cookies":
+            self.cookies_source = "none"
+            self.cookies_file = ""
+        elif key == "clip":
+            self.clip_start = ""
+            self.clip_end = ""
+        elif key == "subtitles":
+            self.subtitles = False
+        elif key == "metadata":
+            self.embed_metadata = True
+        elif key == "sponsorblock":
+            self.sponsorblock = False
+        elif key == "playlist":
+            self.playlist_mode = "single"
+            self.playlist_items = ""
+        elif key == "codec":
+            self.codec_preset = "auto"
+        elif key == "extra_args":
+            self.extra_args = ""

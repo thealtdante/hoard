@@ -14,6 +14,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from baixar.home_ui.advanced_pills import AdvancedBar
+from baixar.home_ui.advanced_state import AdvancedOptions
 from baixar.home_ui.format_picker import FormatPicker
 from baixar.home_ui.pixel_logo import PixelHoardLogo
 from baixar.home_ui.quality_slider import QualitySlider
@@ -25,9 +27,11 @@ class HomeView(QWidget):
 
     download_requested = Signal(str, str, str, str)
     settings_requested = Signal()
+    advanced_requested = Signal()
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, advanced_options: AdvancedOptions | None = None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.advanced_options = advanced_options or AdvancedOptions()
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -125,6 +129,12 @@ class HomeView(QWidget):
 
         layout.addWidget(options_card)
 
+        # 2.5 Compact Advanced Mode trigger + active summary pills
+        self._advanced_bar = AdvancedBar(panel)
+        self._advanced_bar.open_requested.connect(self.advanced_requested.emit)
+        self._advanced_bar.tag_cleared.connect(self._on_advanced_tag_cleared)
+        layout.addWidget(self._advanced_bar)
+
         # 3. Primary Download button
         self._download_btn = QPushButton("Download", panel)
         self._download_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -178,6 +188,13 @@ class HomeView(QWidget):
         footer_layout.addStretch(1)
 
         root.addWidget(footer)
+
+    def sync_advanced_pills(self) -> None:
+        self._advanced_bar.sync_options(self.advanced_options)
+
+    def _on_advanced_tag_cleared(self, key: str) -> None:
+        self.advanced_options.clear_tag(key)
+        self._advanced_bar.sync_options(self.advanced_options)
 
     def focus_input(self) -> None:
         self._logo.play_intro()
