@@ -50,7 +50,6 @@ class SettingsModal(QWidget):
 
         self._card = QFrame(self)
         self._card.setObjectName("SettingsCard")
-        self._card.setFixedSize(560, 380)
         self._card.setStyleSheet(
             "QFrame#SettingsCard {"
             "  background: #0A0A0A; border: 1px solid #242424; border-radius: 12px;"
@@ -149,8 +148,15 @@ class SettingsModal(QWidget):
         self._pages.setCurrentIndex(index)
         self._section_title.setText(title)
 
+    def _sync_size(self) -> None:
+        rect = self._host.rect()
+        self.setGeometry(rect)
+        card_w = max(420, min(820, int(rect.width() * 0.66)))
+        card_h = max(340, min(560, int(rect.height() * 0.70)))
+        self._card.setFixedSize(card_w, card_h)
+
     def open_modal(self) -> None:
-        self.setGeometry(self._host.rect())
+        self._sync_size()
         self.raise_()
         self.show()
         self.setFocus()
@@ -160,7 +166,7 @@ class SettingsModal(QWidget):
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if watched is self._host and event.type() == QEvent.Type.Resize and self.isVisible():
-            self.setGeometry(self._host.rect())
+            self._sync_size()
         return super().eventFilter(watched, event)
 
     def paintEvent(self, event: QPaintEvent) -> None:

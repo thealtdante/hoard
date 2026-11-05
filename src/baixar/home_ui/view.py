@@ -46,9 +46,9 @@ class HomeView(QWidget):
         center_row = QHBoxLayout()
         center_row.addStretch(1)
 
-        panel = QWidget(self)
-        panel.setMinimumWidth(460)
-        panel.setMaximumWidth(560)
+        self._panel = QWidget(self)
+        self._panel.setFixedWidth(560)
+        panel = self._panel
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(16)
@@ -188,6 +188,11 @@ class HomeView(QWidget):
         footer_layout.addStretch(1)
 
         root.addWidget(footer)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        target_w = max(400, min(820, int(self.width() * 0.68)))
+        self._panel.setFixedWidth(target_w)
 
     def sync_advanced_pills(self) -> None:
         self._advanced_bar.sync_options(self.advanced_options)

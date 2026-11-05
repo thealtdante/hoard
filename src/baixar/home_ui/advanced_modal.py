@@ -42,7 +42,6 @@ class AdvancedModal(QWidget):
 
         self._card = QFrame(self)
         self._card.setObjectName("AdvancedCard")
-        self._card.setFixedSize(560, 500)
         self._card.setStyleSheet(
             "QFrame#AdvancedCard {"
             "  background: #0A0A0A; border: 1px solid #242424; border-radius: 12px;"
@@ -121,9 +120,16 @@ class AdvancedModal(QWidget):
         self._form.load_options(self._options)
         self.options_changed.emit(self._options)
 
+    def _sync_size(self) -> None:
+        rect = self._host.rect()
+        self.setGeometry(rect)
+        card_w = max(420, min(860, int(rect.width() * 0.68)))
+        card_h = max(360, min(680, int(rect.height() * 0.82)))
+        self._card.setFixedSize(card_w, card_h)
+
     def open_modal(self) -> None:
         self._form.load_options(self._options)
-        self.setGeometry(self._host.rect())
+        self._sync_size()
         self.raise_()
         self.show()
         self.setFocus()
@@ -135,7 +141,7 @@ class AdvancedModal(QWidget):
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if watched is self._host and event.type() == QEvent.Type.Resize and self.isVisible():
-            self.setGeometry(self._host.rect())
+            self._sync_size()
         return super().eventFilter(watched, event)
 
     def paintEvent(self, event: QPaintEvent) -> None:

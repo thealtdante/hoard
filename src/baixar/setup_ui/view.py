@@ -42,9 +42,9 @@ class SetupView(QWidget):
         center_row = QHBoxLayout()
         center_row.addStretch(1)
 
-        panel = QWidget(self)
-        panel.setMinimumWidth(460)
-        panel.setMaximumWidth(560)
+        self._panel = QWidget(panel_parent := self)
+        self._panel.setFixedWidth(560)
+        panel = self._panel
         panel_layout = QVBoxLayout(panel)
         panel_layout.setContentsMargins(0, 0, 0, 0)
         panel_layout.setSpacing(14)
@@ -172,6 +172,10 @@ class SetupView(QWidget):
             self._rows[spec.key] = row
             layout.addWidget(row)
         return frame
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._panel.setFixedWidth(max(400, min(760, int(self.width() * 0.68))))
 
     def start_check(self) -> None:
         if self._is_busy():
