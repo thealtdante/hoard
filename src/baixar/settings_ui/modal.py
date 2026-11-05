@@ -151,8 +151,10 @@ class SettingsModal(QWidget):
     def _sync_size(self) -> None:
         rect = self._host.rect()
         self.setGeometry(rect)
-        card_w = max(420, min(820, int(rect.width() * 0.66)))
-        card_h = max(340, min(560, int(rect.height() * 0.70)))
+        max_w = max(360, rect.width() - 48)
+        max_h = max(320, rect.height() - 48)
+        card_w = min(max_w, max(480, min(820, int(rect.width() * 0.80))))
+        card_h = min(max_h, max(360, min(560, int(rect.height() * 0.72))))
         self._card.setFixedSize(card_w, card_h)
 
     def open_modal(self) -> None:

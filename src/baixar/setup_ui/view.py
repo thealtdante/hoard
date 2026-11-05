@@ -175,7 +175,8 @@ class SetupView(QWidget):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        self._panel.setFixedWidth(max(400, min(760, int(self.width() * 0.68))))
+        max_avail = max(360, self.width() - 64)
+        self._panel.setFixedWidth(min(max_avail, max(480, min(760, int(self.width() * 0.78)))))
 
     def start_check(self) -> None:
         if self._is_busy():
