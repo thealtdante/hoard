@@ -129,12 +129,6 @@ class HomeView(QWidget):
 
         layout.addWidget(options_card)
 
-        # 2.5 Compact Advanced Mode trigger + active summary pills
-        self._advanced_bar = AdvancedBar(panel)
-        self._advanced_bar.open_requested.connect(self.advanced_requested.emit)
-        self._advanced_bar.tag_cleared.connect(self._on_advanced_tag_cleared)
-        layout.addWidget(self._advanced_bar)
-
         # 3. Primary Download button
         self._download_btn = QPushButton("Download", panel)
         self._download_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -186,6 +180,11 @@ class HomeView(QWidget):
         self._settings_btn.clicked.connect(self.settings_requested.emit)
         footer_layout.addWidget(self._settings_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         footer_layout.addStretch(1)
+
+        self._advanced_bar = AdvancedBar(footer)
+        self._advanced_bar.open_requested.connect(self.advanced_requested.emit)
+        self._advanced_bar.tag_cleared.connect(self._on_advanced_tag_cleared)
+        footer_layout.addWidget(self._advanced_bar, 0, Qt.AlignmentFlag.AlignVCenter)
 
         root.addWidget(footer)
 
