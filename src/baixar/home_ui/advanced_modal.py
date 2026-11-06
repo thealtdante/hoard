@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 from baixar.home_ui.advanced_form import AdvancedForm
 from baixar.home_ui.advanced_state import AdvancedOptions
 from baixar.settings_ui import CloseIconButton
+from baixar.theme import ThemePalette, theme_manager
 
 
 class AdvancedModal(QWidget):
@@ -53,23 +54,15 @@ class AdvancedModal(QWidget):
 
         # Header
         header = QHBoxLayout()
-        title = QLabel("Modo Avançado", self._card)
-        title.setStyleSheet(
-            "color: #F2F2F2; font-size: 15px; font-weight: 600; background: transparent;"
-        )
-        header.addWidget(title)
+        self._title = QLabel("Modo Avançado", self._card)
+        header.addWidget(self._title)
         header.addStretch(1)
 
-        reset_btn = QPushButton("Restaurar", self._card)
-        reset_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        reset_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        reset_btn.setStyleSheet(
-            "QPushButton { background: transparent; color: #787878; border: none;"
-            "  font-size: 11px; padding: 4px 8px; }"
-            "QPushButton:hover { color: #E8E8E8; }"
-        )
-        reset_btn.clicked.connect(self._reset_defaults)
-        header.addWidget(reset_btn)
+        self._reset_btn = QPushButton("Restaurar", self._card)
+        self._reset_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._reset_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._reset_btn.clicked.connect(self._reset_defaults)
+        header.addWidget(self._reset_btn)
 
         close_btn = CloseIconButton(self._card)
         close_btn.clicked.connect(self._apply_and_close)
@@ -77,33 +70,22 @@ class AdvancedModal(QWidget):
         card_layout.addLayout(header)
 
         # Scrollable form body
-        scroll = QScrollArea(self._card)
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setStyleSheet(
-            "QScrollArea { background: transparent; border: none; }"
-            "QScrollBar:vertical { background: #0A0A0A; width: 6px; margin: 0; }"
-            "QScrollBar::handle:vertical { background: #262626; border-radius: 3px; min-height: 24px; }"
-            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
-        )
-        self._form = AdvancedForm(scroll)
-        scroll.setWidget(self._form)
-        card_layout.addWidget(scroll, 1)
+        self._scroll = QScrollArea(self._card)
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._form = AdvancedForm(self._scroll)
+        self._scroll.setWidget(self._form)
+        card_layout.addWidget(self._scroll, 1)
 
         # Footer
         footer = QHBoxLayout()
         footer.addStretch(1)
-        apply_btn = QPushButton("Aplicar", self._card)
-        apply_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        apply_btn.setFixedHeight(32)
-        apply_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        apply_btn.setStyleSheet(
-            "QPushButton { background: #F2F2F2; color: #000000; border: none;"
-            "  border-radius: 8px; padding: 0 18px; font-size: 12px; font-weight: 600; }"
-            "QPushButton:hover { background: #FFFFFF; }"
-        )
-        apply_btn.clicked.connect(self._apply_and_close)
-        footer.addWidget(apply_btn)
+        self._apply_btn = QPushButton("Aplicar", self._card)
+        self._apply_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._apply_btn.setFixedHeight(32)
+        self._apply_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._apply_btn.clicked.connect(self._apply_and_close)
+        footer.addWidget(self._apply_btn)
         card_layout.addLayout(footer)
 
         row.addWidget(self._card)
@@ -112,6 +94,36 @@ class AdvancedModal(QWidget):
         outer.addStretch(1)
 
         self._form.load_options(self._options)
+        theme_manager.theme_changed.connect(self.apply_theme)
+        self.apply_theme(theme_manager.current)
+
+    def apply_theme(self, pal: ThemePalette) -> None:
+        self._backdrop_color = QColor(*pal.backdrop_rgba)
+        top_border = pal.bevel_top if pal.is_3d else pal.border_strong
+        self._card.setStyleSheet(
+            f"QFrame#AdvancedCard {{ background: {pal.surface}; border: 1px solid {pal.border};"
+            f"  border-top-color: {top_border}; border-radius: 12px; }}"
+        )
+        self._title.setStyleSheet(
+            f"color: {pal.text}; font-size: 15px; font-weight: 600; background: transparent;"
+        )
+        self._reset_btn.setStyleSheet(
+            f"QPushButton {{ background: transparent; color: {pal.text_muted}; border: none;"
+            "  font-size: 11px; padding: 4px 8px; }"
+            f"QPushButton:hover {{ color: {pal.text}; }}"
+        )
+        self._scroll.setStyleSheet(
+            "QScrollArea { background: transparent; border: none; }"
+            f"QScrollBar:vertical {{ background: {pal.surface}; width: 6px; margin: 0; }}"
+            f"QScrollBar::handle:vertical {{ background: {pal.border_strong}; border-radius: 3px; min-height: 24px; }}"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+        )
+        self._apply_btn.setStyleSheet(
+            f"QPushButton {{ background: {pal.accent}; color: {pal.accent_text}; border: none;"
+            "  border-radius: 8px; padding: 0 18px; font-size: 12px; font-weight: 600; }"
+            f"QPushButton:hover {{ background: {pal.accent_hover}; }}"
+        )
+        self.update()
 
     def _reset_defaults(self) -> None:
         fresh = AdvancedOptions()
@@ -154,7 +166,7 @@ class AdvancedModal(QWidget):
         win = self.window()
         full_bleed = win is not None and (win.isMaximized() or win.isFullScreen())
         if full_bleed:
-            painter.fillRect(self.rect(), self.BACKDROP_COLOR)
+            painter.fillRect(self.rect(), self._backdrop_color)
             return
 
         r = 13.0
@@ -168,7 +180,7 @@ class AdvancedModal(QWidget):
         path.lineTo(r, h)
         path.arcTo(QRectF(0.0, h - 2 * r, 2 * r, 2 * r), -90.0, -90.0)
         path.closeSubpath()
-        painter.fillPath(path, self.BACKDROP_COLOR)
+        painter.fillPath(path, self._backdrop_color)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if not self._card.geometry().contains(event.position().toPoint()):

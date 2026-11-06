@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
 
+from baixar.theme import ThemePalette, theme_manager
+
 
 @dataclass(frozen=True)
 class QualityOption:
@@ -74,18 +76,11 @@ class QualitySlider(QWidget):
         header = QHBoxLayout()
         header.setContentsMargins(0, 0, 0, 0)
 
-        title = QLabel("QUALIDADE", self)
-        title.setStyleSheet(
-            "color: #5C5C5C; font-size: 10px; font-weight: 600;"
-            " letter-spacing: 1.0px; background: transparent;"
-        )
-        header.addWidget(title)
+        self._title = QLabel("QUALIDADE", self)
+        header.addWidget(self._title)
         header.addStretch(1)
 
         self._value_badge = QLabel("", self)
-        self._value_badge.setStyleSheet(
-            "color: #F2F2F2; font-size: 12px; font-weight: 600; background: transparent;"
-        )
         header.addWidget(self._value_badge)
         layout.addLayout(header)
 
@@ -94,7 +89,6 @@ class QualitySlider(QWidget):
         self._slider.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._slider.setSingleStep(1)
         self._slider.setPageStep(1)
-        self._slider.setStyleSheet(_SLIDER_STYLE)
         self._slider.valueChanged.connect(self._on_value_changed)
         layout.addWidget(self._slider)
 
@@ -105,6 +99,25 @@ class QualitySlider(QWidget):
         layout.addWidget(self._ticks_container)
 
         self.set_mode_and_format("video", "MP4")
+        theme_manager.theme_changed.connect(self.apply_theme)
+        self.apply_theme(theme_manager.current)
+
+    def apply_theme(self, pal: ThemePalette) -> None:
+        self._title.setStyleSheet(
+            f"color: {pal.text_subtle}; font-size: 10px; font-weight: 600;"
+            " letter-spacing: 1.0px; background: transparent;"
+        )
+        self._value_badge.setStyleSheet(
+            f"color: {pal.text}; font-size: 12px; font-weight: 600; background: transparent;"
+        )
+        self._slider.setStyleSheet(
+            f"QSlider::groove:horizontal {{ height: 4px; background: {pal.border}; border-radius: 2px; }}"
+            f"QSlider::sub-page:horizontal {{ height: 4px; background: {pal.accent}; border-radius: 2px; }}"
+            f"QSlider::handle:horizontal {{ background: {pal.accent}; border: 2px solid {pal.bg};"
+            "  width: 14px; height: 14px; margin: -6px 0; border-radius: 8px; }"
+            f"QSlider::handle:horizontal:hover {{ background: {pal.accent_hover}; border-color: {pal.border_strong}; }}"
+        )
+        self._sync_labels()
 
     @property
     def current_option(self) -> QualityOption:
@@ -151,12 +164,13 @@ class QualitySlider(QWidget):
         self.quality_changed.emit(self.current_option)
 
     def _sync_labels(self) -> None:
+        pal = theme_manager.current
         active_idx = self._slider.value()
         opt = self.current_option
         self._value_badge.setText(opt.detail_label)
 
         for idx, lbl in enumerate(self._tick_labels):
-            color = "#EDEDED" if idx == active_idx else "#4D4D4D"
+            color = pal.text if idx == active_idx else pal.text_subtle
             weight = "600" if idx == active_idx else "400"
             lbl.setStyleSheet(
                 f"color: {color}; font-size: 11px; font-weight: {weight}; background: transparent;"

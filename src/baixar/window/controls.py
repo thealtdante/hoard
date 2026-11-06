@@ -6,6 +6,8 @@ from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QAbstractButton, QHBoxLayout, QWidget
 
+from baixar.theme import theme_manager
+
 
 class _WindowIconButton(QAbstractButton):
     """Minimalist monochrome window control button with clear universal glyph."""
@@ -66,18 +68,20 @@ class _WindowIconButton(QAbstractButton):
         self._paint_glyph(painter, self._glyph_color())
 
     def _background_color(self) -> QColor | None:
+        pal = theme_manager.current
         if self.isDown():
-            return QColor("#A62216") if self._danger else QColor("#262626")
+            return QColor("#A62216") if self._danger else QColor(pal.border_strong)
         if self._hovered:
-            return QColor("#C42B1C") if self._danger else QColor("#1A1A1A")
+            return QColor("#C42B1C") if self._danger else QColor(pal.surface_hover)
         return None
 
     def _glyph_color(self) -> QColor:
+        pal = theme_manager.current
         if self._hovered or self.isDown():
-            return QColor("#FFFFFF")
+            return QColor("#FFFFFF") if self._danger else QColor(pal.text)
         win = self.window()
         active = True if win is None else win.isActiveWindow()
-        return QColor("#A0A0A0") if active else QColor("#525252")
+        return QColor(pal.text_muted) if active else QColor(pal.text_subtle)
 
     def _paint_glyph(self, painter: QPainter, color: QColor) -> None:
         cx = self.width() / 2.0

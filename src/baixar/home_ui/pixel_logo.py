@@ -6,6 +6,8 @@ from PySide6.QtCore import QEvent, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPaintEvent
 from PySide6.QtWidgets import QWidget
 
+from baixar.theme import ThemePalette, theme_manager
+
 _GLYPHS: dict[str, tuple[str, ...]] = {
     "H": (
         "##...##",
@@ -54,16 +56,20 @@ _GLYPHS: dict[str, tuple[str, ...]] = {
     ),
 }
 
-# Subtle top-to-bottom monochrome luminance gradient for each of the 7 rows
-_ROW_SHADES: tuple[QColor, ...] = (
-    QColor("#FFFFFF"),
-    QColor("#F5F5F5"),
-    QColor("#EAEAEA"),
-    QColor("#DDDDDD"),
-    QColor("#CECECE"),
-    QColor("#BEBEBE"),
-    QColor("#ADADAD"),
-)
+def _lerp_shades(top_hex: str, bottom_hex: str, rows: int = 7) -> tuple[QColor, ...]:
+    c1 = QColor(top_hex)
+    c2 = QColor(bottom_hex)
+    out: list[QColor] = []
+    for i in range(rows):
+        t = i / max(1, rows - 1)
+        out.append(
+            QColor(
+                int(c1.red() + (c2.red() - c1.red()) * t),
+                int(c1.green() + (c2.green() - c1.green()) * t),
+                int(c1.blue() + (c2.blue() - c1.blue()) * t),
+            )
+        )
+    return tuple(out)
 
 
 class PixelHoardLogo(QWidget):
@@ -103,6 +109,20 @@ class PixelHoardLogo(QWidget):
         height = self._rows * step - self.PIXEL_GAP + 4
         self.setFixedSize(QSize(width, height))
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self._row_shades = _lerp_shades(theme_manager.current.logo_top, theme_manager.current.logo_bottom)
+        self._extrude_mid = QColor(theme_manager.current.logo_mid_3d)
+        self._extrude_deep = QColor(theme_manager.current.logo_deep_3d)
+        self._dim_face = QColor(theme_manager.current.logo_dim)
+        self._highlight = QColor(theme_manager.current.logo_top)
+        theme_manager.theme_changed.connect(self.apply_theme)
+
+    def apply_theme(self, pal: ThemePalette) -> None:
+        self._row_shades = _lerp_shades(pal.logo_top, pal.logo_bottom)
+        self._extrude_mid = QColor(pal.logo_mid_3d)
+        self._extrude_deep = QColor(pal.logo_deep_3d)
+        self._dim_face = QColor(pal.logo_dim)
+        self._highlight = QColor(pal.accent if pal.is_3d else pal.logo_top)
+        self.update()
 
     @classmethod
     def _build_grid(cls, word: str) -> list[str]:
@@ -184,14 +204,14 @@ class PixelHoardLogo(QWidget):
         max_col = int(self._reveal_col)
 
         # Pass 1: Deep 3D extrusion (+4, +4)
-        painter.setBrush(self.EXTRUDE_DEEP)
+        painter.setBrush(self._extrude_deep)
         for r, line in enumerate(self._grid):
             for c, cell in enumerate(line):
                 if cell == "#" and c <= max_col:
                     painter.drawRect(QRectF(c * step + 4, r * step + 4, size, size))
 
         # Pass 2: Mid 3D extrusion (+2, +2)
-        painter.setBrush(self.EXTRUDE_MID)
+        painter.setBrush(self._extrude_mid)
         for r, line in enumerate(self._grid):
             for c, cell in enumerate(line):
                 if cell == "#" and c <= max_col:
@@ -204,18 +224,18 @@ class PixelHoardLogo(QWidget):
             else None
         )
         for r, line in enumerate(self._grid):
-            base_shade = _ROW_SHADES[r]
+            base_shade = self._row_shades[r]
             for c, cell in enumerate(line):
                 if cell != "#" or c > max_col:
                     continue
 
                 if progress_col is not None:
-                    color = self.HIGHLIGHT if c <= progress_col else self.DIM_FACE
+                    color = self._highlight if c <= progress_col else self._dim_face
                 else:
                     diag = c + r * 0.7
                     dist = abs(diag - self._shimmer_pos)
                     if dist < 2.6 or self._pulse_alpha > 0.25:
-                        color = self.HIGHLIGHT
+                        color = self._highlight
                     else:
                         color = base_shade
 

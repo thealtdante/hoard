@@ -8,6 +8,8 @@ from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPaintEvent, QPen
 from PySide6.QtWidgets import QAbstractButton, QWidget
 
+from baixar.theme import theme_manager
+
 
 class _IconButtonBase(QAbstractButton):
     """Base square hoverable monochrome vector icon button."""
@@ -23,6 +25,7 @@ class _IconButtonBase(QAbstractButton):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setToolTip(tooltip)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        theme_manager.theme_changed.connect(self.update)
 
     def sizeHint(self) -> QSize:
         return QSize(self.SIZE, self.SIZE)
@@ -38,17 +41,18 @@ class _IconButtonBase(QAbstractButton):
         super().leaveEvent(event)
 
     def _paint_bg(self, painter: QPainter) -> QColor:
+        pal = theme_manager.current
         if self.isDown():
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor("#242424"))
+            painter.setBrush(QColor(pal.border_strong))
             painter.drawRoundedRect(QRectF(self.rect()), self.RADIUS, self.RADIUS)
-            return QColor("#FFFFFF")
+            return QColor(pal.text)
         if self._hovered:
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor("#181818"))
+            painter.setBrush(QColor(pal.surface_hover))
             painter.drawRoundedRect(QRectF(self.rect()), self.RADIUS, self.RADIUS)
-            return QColor("#F2F2F2")
-        return QColor("#7A7A7A")
+            return QColor(pal.text)
+        return QColor(pal.text_muted)
 
 
 class GearIconButton(_IconButtonBase):
@@ -98,10 +102,11 @@ class FolderIconButton(_IconButtonBase):
 
         # Subtle outline box so the folder button reads clearly next to the path
         if not self._hovered and not self.isDown():
-            painter.setPen(QPen(QColor("#242424"), 1.0))
-            painter.setBrush(QColor("#111111"))
+            pal = theme_manager.current
+            painter.setPen(QPen(QColor(pal.border), 1.0))
+            painter.setBrush(QColor(pal.surface_alt))
             painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 7.0, 7.0)
-            color = QColor("#B0B0B0")
+            color = QColor(pal.text_muted)
 
         cx = self.width() / 2.0
         cy = self.height() / 2.0
@@ -155,6 +160,7 @@ class ToggleSwitch(QAbstractButton):
         self.setFixedSize(self.WIDTH, self.HEIGHT)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        theme_manager.theme_changed.connect(self.update)
 
     def sizeHint(self) -> QSize:
         return QSize(self.WIDTH, self.HEIGHT)
@@ -164,9 +170,10 @@ class ToggleSwitch(QAbstractButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
+        pal = theme_manager.current
         checked = self.isChecked()
-        track_color = QColor("#F2F2F2") if checked else QColor("#1E1E1E")
-        knob_color = QColor("#000000") if checked else QColor("#787878")
+        track_color = QColor(pal.accent) if checked else QColor(pal.border)
+        knob_color = QColor(pal.accent_text) if checked else QColor(pal.text_muted)
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(track_color)

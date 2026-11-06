@@ -13,28 +13,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from baixar.theme import ThemePalette, theme_manager
+
 VIDEO_FORMATS: tuple[str, ...] = ("MP4", "MKV", "WEBM", "MOV")
 AUDIO_FORMATS: tuple[str, ...] = ("MP3", "M4A", "OPUS", "FLAC", "WAV")
-
-_MODE_BTN_STYLE = (
-    "QPushButton {"
-    "  background: transparent; color: #787878; border: none;"
-    "  border-radius: 7px; padding: 6px 0; font-size: 12px; font-weight: 600;"
-    "}"
-    "QPushButton:hover { color: #D4D4D4; }"
-    "QPushButton:checked { background: #1A1A1A; color: #F5F5F5; }"
-)
-
-_CHIP_STYLE = (
-    "QPushButton {"
-    "  background: #0A0A0A; color: #8A8A8A; border: 1px solid #1D1D1D;"
-    "  border-radius: 8px; padding: 6px 14px; font-size: 12px; font-weight: 500;"
-    "}"
-    "QPushButton:hover { color: #E5E5E5; border-color: #323232; background: #111111; }"
-    "QPushButton:checked {"
-    "  background: #F2F2F2; color: #000000; border-color: #F2F2F2; font-weight: 600;"
-    "}"
-)
 
 
 class FormatPicker(QWidget):
@@ -52,14 +34,9 @@ class FormatPicker(QWidget):
         layout.setSpacing(12)
 
         # Segmented mode switch
-        mode_frame = QFrame(self)
-        mode_frame.setObjectName("ModeSwitch")
-        mode_frame.setStyleSheet(
-            "QFrame#ModeSwitch {"
-            "  background: #080808; border: 1px solid #1A1A1A; border-radius: 9px;"
-            "}"
-        )
-        mode_layout = QHBoxLayout(mode_frame)
+        self._mode_frame = QFrame(self)
+        self._mode_frame.setObjectName("ModeSwitch")
+        mode_layout = QHBoxLayout(self._mode_frame)
         mode_layout.setContentsMargins(3, 3, 3, 3)
         mode_layout.setSpacing(3)
 
@@ -70,15 +47,11 @@ class FormatPicker(QWidget):
         self._audio_btn = self._make_mode_button("Áudio", "audio", checked=False)
         mode_layout.addWidget(self._video_btn, 1)
         mode_layout.addWidget(self._audio_btn, 1)
-        layout.addWidget(mode_frame)
+        layout.addWidget(self._mode_frame)
 
         # Format section label + chips row
-        fmt_header = QLabel("FORMATO", self)
-        fmt_header.setStyleSheet(
-            "color: #5C5C5C; font-size: 10px; font-weight: 600;"
-            " letter-spacing: 1.0px; background: transparent;"
-        )
-        layout.addWidget(fmt_header)
+        self._fmt_header = QLabel("FORMATO", self)
+        layout.addWidget(self._fmt_header)
 
         self._chips_container = QWidget(self)
         self._chips_layout = QHBoxLayout(self._chips_container)
@@ -88,7 +61,41 @@ class FormatPicker(QWidget):
         self._chip_group.setExclusive(True)
         layout.addWidget(self._chips_container)
 
+        self._chip_style = ""
         self._rebuild_chips()
+        theme_manager.theme_changed.connect(self.apply_theme)
+        self.apply_theme(theme_manager.current)
+
+    def apply_theme(self, pal: ThemePalette) -> None:
+        self._mode_frame.setStyleSheet(
+            f"QFrame#ModeSwitch {{ background: {pal.bg}; border: 1px solid {pal.border}; border-radius: 9px; }}"
+        )
+        mode_btn_style = (
+            f"QPushButton {{ background: transparent; color: {pal.text_muted}; border: none;"
+            "  border-radius: 7px; padding: 6px 0; font-size: 12px; font-weight: 600; }"
+            f"QPushButton:hover {{ color: {pal.text}; }}"
+            f"QPushButton:checked {{ background: {pal.surface_hover}; color: {pal.text};"
+            + (f" border-top: 1px solid {pal.bevel_top};" if pal.is_3d else "")
+            + " }"
+        )
+        self._video_btn.setStyleSheet(mode_btn_style)
+        self._audio_btn.setStyleSheet(mode_btn_style)
+        self._fmt_header.setStyleSheet(
+            f"color: {pal.text_subtle}; font-size: 10px; font-weight: 600;"
+            " letter-spacing: 1.0px; background: transparent;"
+        )
+        bevel = f" border-top-color: {pal.bevel_top}; border-bottom: 2px solid {pal.bg};" if pal.is_3d else ""
+        self._chip_style = (
+            f"QPushButton {{ background: {pal.surface_alt}; color: {pal.text_muted};"
+            f"  border: 1px solid {pal.border};{bevel} border-radius: 8px;"
+            "  padding: 6px 14px; font-size: 12px; font-weight: 500; }"
+            f"QPushButton:hover {{ color: {pal.text}; border-color: {pal.border_strong};"
+            f"  background: {pal.surface_hover}; }}"
+            f"QPushButton:checked {{ background: {pal.accent}; color: {pal.accent_text};"
+            f"  border: 1px solid {pal.accent}; font-weight: 600; }}"
+        )
+        for btn in self._chip_group.buttons():
+            btn.setStyleSheet(self._chip_style)
 
     @property
     def current_mode(self) -> str:
@@ -104,7 +111,6 @@ class FormatPicker(QWidget):
         btn.setChecked(checked)
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        btn.setStyleSheet(_MODE_BTN_STYLE)
         btn.clicked.connect(lambda: self._on_mode_selected(mode))
         self._mode_group.addButton(btn)
         return btn
@@ -140,7 +146,7 @@ class FormatPicker(QWidget):
             chip.setChecked(fmt == active)
             chip.setCursor(Qt.CursorShape.PointingHandCursor)
             chip.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            chip.setStyleSheet(_CHIP_STYLE)
+            chip.setStyleSheet(self._chip_style)
             chip.clicked.connect(lambda _=False, f=fmt: self._on_format_selected(f))
             self._chip_group.addButton(chip)
             self._chips_layout.addWidget(chip, 1)

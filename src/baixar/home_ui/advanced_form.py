@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 
 from baixar.home_ui.advanced_state import AdvancedOptions
 from baixar.settings_ui import FolderIconButton, ToggleSwitch
+from baixar.theme import ThemePalette, theme_manager
 
 _COOKIES_OPTIONS: tuple[tuple[str, str], ...] = (
     ("none", "Desativado"),
@@ -69,6 +70,10 @@ class AdvancedForm(QWidget):
         super().__init__(parent)
         self.setStyleSheet("background: transparent;")
 
+        self._section_labels: list[QLabel] = []
+        self._row_labels: list[QLabel] = []
+        self._dividers: list[QFrame] = []
+
         self._form = QVBoxLayout(self)
         self._form.setContentsMargins(0, 4, 6, 4)
         self._form.setSpacing(14)
@@ -85,23 +90,55 @@ class AdvancedForm(QWidget):
         self._form.addWidget(self._divider())
         self._build_power_section()
 
+        theme_manager.theme_changed.connect(self.apply_theme)
+        self.apply_theme(theme_manager.current)
+
+    def apply_theme(self, pal: ThemePalette) -> None:
+        input_style = (
+            f"QLineEdit {{ background: {pal.surface_alt}; color: {pal.text};"
+            f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 10px; font-size: 12px; }}"
+            f"QLineEdit:focus {{ border-color: {pal.border_strong}; }}"
+            f"QLineEdit:disabled {{ color: {pal.text_subtle}; background: {pal.surface}; border-color: {pal.divider}; }}"
+        )
+        combo_style = (
+            f"QComboBox {{ background: {pal.surface_alt}; color: {pal.text};"
+            f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 10px; font-size: 12px; }}"
+            f"QComboBox:hover {{ border-color: {pal.border_strong}; }}"
+            "QComboBox::drop-down { border: none; width: 22px; }"
+            f"QComboBox QAbstractItemView {{ background: {pal.surface}; color: {pal.text};"
+            f"  border: 1px solid {pal.border}; selection-background-color: {pal.surface_hover};"
+            f"  selection-color: {pal.text}; outline: none; }}"
+        )
+        for lbl in self._section_labels:
+            lbl.setStyleSheet(
+                f"color: {pal.text_subtle}; font-size: 10px; font-weight: 600;"
+                " letter-spacing: 1.0px; background: transparent;"
+            )
+        for lbl in self._row_labels:
+            lbl.setStyleSheet(
+                f"color: {pal.text}; font-size: 12px; font-weight: 500; background: transparent;"
+            )
+        for div in self._dividers:
+            div.setStyleSheet(f"background: {pal.divider}; border: none;")
+        for edit in (self._cookie_file_edit, self._clip_start, self._clip_end, self._playlist_items, self._extra_args):
+            edit.setStyleSheet(input_style)
+        for combo in (self._cookies_combo, self._sub_lang_combo, self._playlist_combo, self._codec_combo):
+            combo.setStyleSheet(combo_style)
+
     def _section_label(self, text: str) -> QLabel:
         lbl = QLabel(text, self)
-        lbl.setStyleSheet(
-            "color: #5C5C5C; font-size: 10px; font-weight: 600;"
-            " letter-spacing: 1.0px; background: transparent;"
-        )
+        self._section_labels.append(lbl)
         return lbl
 
     def _row_label(self, text: str) -> QLabel:
         lbl = QLabel(text, self)
-        lbl.setStyleSheet("color: #E6E6E6; font-size: 12px; font-weight: 500; background: transparent;")
+        self._row_labels.append(lbl)
         return lbl
 
     def _divider(self) -> QFrame:
         line = QFrame(self)
         line.setFixedHeight(1)
-        line.setStyleSheet("background: #161616; border: none;")
+        self._dividers.append(line)
         return line
 
     def _build_cookies_section(self) -> None:

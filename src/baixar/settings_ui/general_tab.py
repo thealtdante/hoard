@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from baixar.settings_ui.widgets import FolderIconButton, ToggleSwitch
+from baixar.theme import ThemePalette, theme_manager
 
 QUALITY_PRESETS: tuple[tuple[str, str], ...] = (
     ("best", "Melhor disponível"),
@@ -48,6 +49,9 @@ class GeneralSettingsTab(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(18)
+
+        self._labels: list[QLabel] = []
+        self._dividers: list[QFrame] = []
 
         # 1. Salvar em
         save_block = QVBoxLayout()
@@ -116,9 +120,8 @@ class GeneralSettingsTab(QWidget):
         turbo_text.setSpacing(2)
         turbo_text.addWidget(self._make_label("Usar modo Turbo quando disponível"))
 
-        turbo_desc = QLabel("Acelera downloads com múltiplas conexões via aria2c.", self)
-        turbo_desc.setStyleSheet("color: #666666; font-size: 11px; background: transparent;")
-        turbo_text.addWidget(turbo_desc)
+        self._turbo_desc = QLabel("Acelera downloads com múltiplas conexões via aria2c.", self)
+        turbo_text.addWidget(self._turbo_desc)
 
         turbo_row.addLayout(turbo_text, 1)
 
@@ -128,6 +131,33 @@ class GeneralSettingsTab(QWidget):
 
         layout.addLayout(turbo_row)
         layout.addStretch(1)
+
+        theme_manager.theme_changed.connect(self.apply_theme)
+        self.apply_theme(theme_manager.current)
+
+    def apply_theme(self, pal: ThemePalette) -> None:
+        for lbl in self._labels:
+            lbl.setStyleSheet(
+                f"color: {pal.text}; font-size: 12px; font-weight: 500; background: transparent;"
+            )
+        for div in self._dividers:
+            div.setStyleSheet(f"background: {pal.divider}; border: none;")
+        self._turbo_desc.setStyleSheet(
+            f"color: {pal.text_subtle}; font-size: 11px; background: transparent;"
+        )
+        self._path_edit.setStyleSheet(
+            f"QLineEdit {{ background: {pal.surface_alt}; color: {pal.text};"
+            f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 10px; font-size: 12px; }}"
+        )
+        self._quality_combo.setStyleSheet(
+            f"QComboBox {{ background: {pal.surface_alt}; color: {pal.text};"
+            f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 10px; font-size: 12px; }}"
+            f"QComboBox:hover {{ border-color: {pal.border_strong}; }}"
+            "QComboBox::drop-down { border: none; width: 24px; }"
+            f"QComboBox QAbstractItemView {{ background: {pal.surface}; color: {pal.text};"
+            f"  border: 1px solid {pal.border}; selection-background-color: {pal.surface_hover};"
+            f"  selection-color: {pal.text}; outline: none; }}"
+        )
 
     @property
     def download_dir(self) -> Path:
@@ -143,15 +173,13 @@ class GeneralSettingsTab(QWidget):
 
     def _make_label(self, text: str) -> QLabel:
         lbl = QLabel(text, self)
-        lbl.setStyleSheet(
-            "color: #EAEAEA; font-size: 12px; font-weight: 500; background: transparent;"
-        )
+        self._labels.append(lbl)
         return lbl
 
     def _make_divider(self) -> QFrame:
         line = QFrame(self)
         line.setFixedHeight(1)
-        line.setStyleSheet("background: #161616; border: none;")
+        self._dividers.append(line)
         return line
 
     def _pick_folder(self) -> None:

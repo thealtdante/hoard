@@ -16,7 +16,9 @@ from PySide6.QtWidgets import (
 )
 
 from baixar.settings_ui.general_tab import GeneralSettingsTab
+from baixar.settings_ui.theme_tab import ThemeSettingsTab
 from baixar.settings_ui.widgets import CloseIconButton
+from baixar.theme import ThemePalette, theme_manager
 
 _NAV_BTN_STYLE = (
     "QPushButton {"
@@ -60,26 +62,16 @@ class SettingsModal(QWidget):
         card_layout.setSpacing(0)
 
         # Left sidebar navigation
-        sidebar = QFrame(self._card)
-        sidebar.setObjectName("SettingsSidebar")
-        sidebar.setFixedWidth(140)
-        sidebar.setStyleSheet(
-            "QFrame#SettingsSidebar {"
-            "  background: #070707; border: none;"
-            "  border-right: 1px solid #181818;"
-            "  border-top-left-radius: 12px; border-bottom-left-radius: 12px;"
-            "}"
-        )
+        self._sidebar = QFrame(self._card)
+        self._sidebar.setObjectName("SettingsSidebar")
+        self._sidebar.setFixedWidth(148)
+        sidebar = self._sidebar
         side_layout = QVBoxLayout(sidebar)
         side_layout.setContentsMargins(10, 14, 10, 14)
         side_layout.setSpacing(4)
 
-        side_title = QLabel("CONFIGURAÇÕES", sidebar)
-        side_title.setStyleSheet(
-            "color: #545454; font-size: 10px; font-weight: 600;"
-            " letter-spacing: 1.0px; padding: 2px 8px 8px 8px; background: transparent;"
-        )
-        side_layout.addWidget(side_title)
+        self._side_title = QLabel("CONFIGURAÇÕES", sidebar)
+        side_layout.addWidget(self._side_title)
 
         self._nav_group = QButtonGroup(self)
         self._nav_group.setExclusive(True)
@@ -106,20 +98,23 @@ class SettingsModal(QWidget):
 
         self._pages = QStackedWidget(right)
         self.general_tab = GeneralSettingsTab(self._pages)
+        self.theme_tab = ThemeSettingsTab(self._pages)
+        self._about_label = QLabel("Informações sobre o Hoard em breve.", self._pages)
         self._pages.addWidget(self.general_tab)
-        self._pages.addWidget(self._make_empty_page("Opções de tema em breve."))
-        self._pages.addWidget(self._make_empty_page("Informações sobre o Hoard em breve."))
+        self._pages.addWidget(self.theme_tab)
+        self._pages.addWidget(self._make_empty_page(self._about_label))
         right_layout.addWidget(self._pages, 1)
 
+        self._nav_buttons: list[QPushButton] = []
         for idx, label in enumerate(("Geral", "Tema", "Sobre")):
             btn = QPushButton(label, sidebar)
             btn.setCheckable(True)
             btn.setChecked(idx == 0)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            btn.setStyleSheet(_NAV_BTN_STYLE)
             btn.clicked.connect(lambda _=False, i=idx, t=label: self._select_tab(i, t))
             self._nav_group.addButton(btn, idx)
+            self._nav_buttons.append(btn)
             side_layout.addWidget(btn)
 
         side_layout.addStretch(1)
@@ -132,14 +127,47 @@ class SettingsModal(QWidget):
         outer.addLayout(row)
         outer.addStretch(1)
 
-    def _make_empty_page(self, message: str) -> QWidget:
+        theme_manager.theme_changed.connect(self.apply_theme)
+        self.apply_theme(theme_manager.current)
+
+    def apply_theme(self, pal: ThemePalette) -> None:
+        self._backdrop_color = QColor(*pal.backdrop_rgba)
+        top_border = pal.bevel_top if pal.is_3d else pal.border_strong
+        self._card.setStyleSheet(
+            f"QFrame#SettingsCard {{ background: {pal.surface}; border: 1px solid {pal.border};"
+            f"  border-top-color: {top_border}; border-radius: 12px; }}"
+        )
+        self._sidebar.setStyleSheet(
+            f"QFrame#SettingsSidebar {{ background: {pal.bg}; border: none;"
+            f"  border-right: 1px solid {pal.divider};"
+            "  border-top-left-radius: 12px; border-bottom-left-radius: 12px; }"
+        )
+        self._side_title.setStyleSheet(
+            f"color: {pal.text_subtle}; font-size: 10px; font-weight: 600;"
+            " letter-spacing: 1.0px; padding: 2px 8px 8px 8px; background: transparent;"
+        )
+        self._section_title.setStyleSheet(
+            f"color: {pal.text}; font-size: 15px; font-weight: 600; background: transparent;"
+        )
+        self._about_label.setStyleSheet(
+            f"color: {pal.text_subtle}; font-size: 12px; background: transparent;"
+        )
+        nav_style = (
+            f"QPushButton {{ background: transparent; color: {pal.text_muted}; border: none;"
+            "  border-radius: 7px; padding: 7px 10px; text-align: left; font-size: 12px; font-weight: 500; }"
+            f"QPushButton:hover {{ color: {pal.text}; background: {pal.surface_alt}; }}"
+            f"QPushButton:checked {{ background: {pal.surface_hover}; color: {pal.text}; font-weight: 600; }}"
+        )
+        for btn in self._nav_buttons:
+            btn.setStyleSheet(nav_style)
+        self.update()
+
+    def _make_empty_page(self, lbl: QLabel) -> QWidget:
         page = QWidget(self._pages)
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addStretch(1)
-        lbl = QLabel(message, page)
         lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl.setStyleSheet("color: #525252; font-size: 12px; background: transparent;")
         layout.addWidget(lbl)
         layout.addStretch(1)
         return page
@@ -179,7 +207,7 @@ class SettingsModal(QWidget):
         win = self.window()
         full_bleed = win is not None and (win.isMaximized() or win.isFullScreen())
         if full_bleed:
-            painter.fillRect(self.rect(), self.BACKDROP_COLOR)
+            painter.fillRect(self.rect(), self._backdrop_color)
             return
 
         r = 13.0
@@ -193,7 +221,7 @@ class SettingsModal(QWidget):
         path.lineTo(r, h)
         path.arcTo(QRectF(0.0, h - 2 * r, 2 * r, 2 * r), -90.0, -90.0)
         path.closeSubpath()
-        painter.fillPath(path, self.BACKDROP_COLOR)
+        painter.fillPath(path, self._backdrop_color)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if not self._card.geometry().contains(event.position().toPoint()):

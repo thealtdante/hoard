@@ -6,6 +6,7 @@ from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QSizePolicy, QWidget
 
+from baixar.theme import ThemePalette, theme_manager
 from baixar.window.controls import WindowControls
 
 
@@ -25,7 +26,7 @@ class _AppLogoIcon(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
         pen = QPen(
-            QColor("#EDEDED"),
+            QColor(theme_manager.current.text),
             1.5,
             Qt.PenStyle.SolidLine,
             Qt.PenCapStyle.RoundCap,
@@ -102,6 +103,18 @@ class WindowHeader(QWidget):
         grid.addWidget(right_container, 0, 2, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         grid.setColumnStretch(1, 1)
 
+        theme_manager.theme_changed.connect(self.apply_theme)
+        self.apply_theme(theme_manager.current)
+
+    def apply_theme(self, palette: ThemePalette) -> None:
+        self._title_label.setStyleSheet(
+            f"color: {palette.text}; font-size: 12px; font-weight: 600;"
+            " letter-spacing: 0.4px; background: transparent;"
+        )
+        self._logo.update()
+        self._controls.refresh()
+        self.update()
+
     def sync_window_state(self) -> None:
         win = self.window()
         if win is not None:
@@ -137,7 +150,7 @@ class WindowHeader(QWidget):
     def paintEvent(self, event: QPaintEvent) -> None:
         del event
         painter = QPainter(self)
-        painter.setPen(QPen(self.BORDER_COLOR, 1.0))
+        painter.setPen(QPen(QColor(theme_manager.current.divider), 1.0))
         y = self.height() - 1
         painter.drawLine(0, y, self.width(), y)
 

@@ -15,6 +15,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
+from baixar.theme import ThemePalette, theme_manager
 from baixar.window.header import WindowHeader
 
 
@@ -28,12 +29,12 @@ class FramelessWindow(QWidget):
 
     CORNER_RADIUS = 14.0
     RESIZE_MARGIN = 6
-    BACKGROUND_COLOR = QColor("#000000")
-    BORDER_COLOR = QColor("#1E1E1E")
 
     def __init__(self, title: str = "Hoard", parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._drag_offset: QPoint | None = None
+        self._bg_color = QColor(theme_manager.current.bg)
+        self._border_color = QColor(theme_manager.current.window_border)
 
         self.setWindowTitle(title)
         self.setWindowFlags(
@@ -65,6 +66,12 @@ class FramelessWindow(QWidget):
         root_layout.addWidget(self.body, 1)
 
         self._bind_shortcuts()
+        theme_manager.theme_changed.connect(self.apply_theme)
+
+    def apply_theme(self, palette: ThemePalette) -> None:
+        self._bg_color = QColor(palette.bg)
+        self._border_color = QColor(palette.window_border)
+        self.update()
 
     def _bind_shortcuts(self) -> None:
         for key in (QKeySequence.StandardKey.Quit, QKeySequence.StandardKey.Close):
@@ -119,10 +126,10 @@ class FramelessWindow(QWidget):
         path = QPainterPath()
         path.addRoundedRect(rect, radius, radius)
 
-        painter.fillPath(path, self.BACKGROUND_COLOR)
+        painter.fillPath(path, self._bg_color)
 
         if not self._is_full_bleed():
-            painter.setPen(QPen(self.BORDER_COLOR, 1.0))
+            painter.setPen(QPen(self._border_color, 1.0))
             painter.drawPath(path)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:

@@ -20,6 +20,7 @@ from baixar.home_ui.format_picker import FormatPicker
 from baixar.home_ui.pixel_logo import PixelHoardLogo
 from baixar.home_ui.quality_slider import QualitySlider
 from baixar.settings_ui import GearIconButton
+from baixar.theme import ThemePalette, theme_manager
 
 
 class HomeView(QWidget):
@@ -59,100 +60,62 @@ class HomeView(QWidget):
         layout.addSpacing(8)
 
         # 1. URL input box with inline Paste / Clear action
-        input_frame = QFrame(panel)
-        input_frame.setObjectName("UrlInputFrame")
-        input_frame.setFixedHeight(46)
-        input_frame.setStyleSheet(
-            "QFrame#UrlInputFrame {"
-            "  background: #080808; border: 1px solid #1E1E1E; border-radius: 10px;"
-            "}"
-            "QFrame#UrlInputFrame:focus-within { border-color: #3E3E3E; }"
-        )
-        input_row = QHBoxLayout(input_frame)
+        self._input_frame = QFrame(panel)
+        self._input_frame.setObjectName("UrlInputFrame")
+        self._input_frame.setFixedHeight(46)
+        input_row = QHBoxLayout(self._input_frame)
         input_row.setContentsMargins(14, 0, 8, 0)
         input_row.setSpacing(8)
 
-        self._url_input = QLineEdit(input_frame)
+        self._url_input = QLineEdit(self._input_frame)
         self._url_input.setPlaceholderText("Cole o link do vídeo ou áudio...")
-        self._url_input.setStyleSheet(
-            "QLineEdit {"
-            "  background: transparent; border: none; color: #F2F2F2;"
-            "  font-size: 13px; selection-background-color: #2E2E2E;"
-            "}"
-        )
         self._url_input.textChanged.connect(self._on_url_changed)
         self._url_input.returnPressed.connect(self._on_download_clicked)
         input_row.addWidget(self._url_input, 1)
 
-        self._paste_btn = QPushButton("Colar", input_frame)
+        self._paste_btn = QPushButton("Colar", self._input_frame)
         self._paste_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._paste_btn.setFixedHeight(28)
         self._paste_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._paste_btn.setStyleSheet(
-            "QPushButton {"
-            "  background: #141414; color: #A0A0A0; border: 1px solid #242424;"
-            "  border-radius: 7px; padding: 0 10px; font-size: 11px; font-weight: 500;"
-            "}"
-            "QPushButton:hover { color: #F2F2F2; background: #1E1E1E; border-color: #343434; }"
-        )
         self._paste_btn.clicked.connect(self._on_paste_or_clear)
         input_row.addWidget(self._paste_btn)
 
-        layout.addWidget(input_frame)
+        layout.addWidget(self._input_frame)
 
         # 2. Formats + Adaptive Quality Slider card
-        options_card = QFrame(panel)
-        options_card.setObjectName("OptionsCard")
-        options_card.setStyleSheet(
-            "QFrame#OptionsCard {"
-            "  background: #070707; border: 1px solid #1A1A1A; border-radius: 12px;"
-            "}"
-        )
-        card_layout = QVBoxLayout(options_card)
+        self._options_card = QFrame(panel)
+        self._options_card.setObjectName("OptionsCard")
+        card_layout = QVBoxLayout(self._options_card)
         card_layout.setContentsMargins(18, 18, 18, 18)
         card_layout.setSpacing(18)
 
-        self._format_picker = FormatPicker(options_card)
+        self._format_picker = FormatPicker(self._options_card)
         card_layout.addWidget(self._format_picker)
 
-        divider = QFrame(options_card)
-        divider.setFixedHeight(1)
-        divider.setStyleSheet("background: #141414; border: none;")
-        card_layout.addWidget(divider)
+        self._card_divider = QFrame(self._options_card)
+        self._card_divider.setFixedHeight(1)
+        card_layout.addWidget(self._card_divider)
 
-        self._quality_slider = QualitySlider(options_card)
+        self._quality_slider = QualitySlider(self._options_card)
         card_layout.addWidget(self._quality_slider)
 
         self._format_picker.selection_changed.connect(
             self._quality_slider.set_mode_and_format
         )
 
-        layout.addWidget(options_card)
+        layout.addWidget(self._options_card)
 
         # 3. Primary Download button
         self._download_btn = QPushButton("Download", panel)
         self._download_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._download_btn.setFixedHeight(44)
         self._download_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._download_btn.setStyleSheet(
-            "QPushButton {"
-            "  background: #F2F2F2; color: #000000; border: none;"
-            "  border-radius: 10px; font-size: 13px; font-weight: 600;"
-            "  letter-spacing: 0.3px;"
-            "}"
-            "QPushButton:hover { background: #FFFFFF; }"
-            "QPushButton:pressed { background: #D8D8D8; }"
-            "QPushButton:disabled { background: #141414; color: #4A4A4A; }"
-        )
         self._download_btn.clicked.connect(self._on_download_clicked)
         layout.addWidget(self._download_btn)
 
         # Subtle feedback line (collapsed when empty so vertical center stays exact)
         self._hint_label = QLabel("", panel)
         self._hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._hint_label.setStyleSheet(
-            "color: #5C5C5C; font-size: 11px; background: transparent;"
-        )
         self._hint_label.hide()
         layout.addWidget(self._hint_label)
 
@@ -164,29 +127,69 @@ class HomeView(QWidget):
         root.addWidget(content, 1)
 
         # Slim bottom footer with gear icon on the left
-        footer = QFrame(self)
-        footer.setObjectName("HomeFooter")
-        footer.setFixedHeight(38)
-        footer.setStyleSheet(
-            "QFrame#HomeFooter {"
-            "  background: transparent; border: none; border-top: 1px solid #141414;"
-            "}"
-        )
-        footer_layout = QHBoxLayout(footer)
+        self._footer = QFrame(self)
+        self._footer.setObjectName("HomeFooter")
+        self._footer.setFixedHeight(38)
+        footer_layout = QHBoxLayout(self._footer)
         footer_layout.setContentsMargins(10, 0, 12, 0)
         footer_layout.setSpacing(8)
 
-        self._settings_btn = GearIconButton(footer)
+        self._settings_btn = GearIconButton(self._footer)
         self._settings_btn.clicked.connect(self.settings_requested.emit)
         footer_layout.addWidget(self._settings_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         footer_layout.addStretch(1)
 
-        self._advanced_bar = AdvancedBar(footer)
+        self._advanced_bar = AdvancedBar(self._footer)
         self._advanced_bar.open_requested.connect(self.advanced_requested.emit)
         self._advanced_bar.tag_cleared.connect(self._on_advanced_tag_cleared)
         footer_layout.addWidget(self._advanced_bar, 0, Qt.AlignmentFlag.AlignVCenter)
 
-        root.addWidget(footer)
+        root.addWidget(self._footer)
+
+        theme_manager.theme_changed.connect(self.apply_theme)
+        self.apply_theme(theme_manager.current)
+
+    def apply_theme(self, pal: ThemePalette) -> None:
+        bevel_card = f" border-top-color: {pal.bevel_top}; border-bottom: 2px solid {pal.bg};" if pal.is_3d else ""
+        bevel_btn = (
+            f" border-top: 1px solid {pal.accent_hover}; border-bottom: 3px solid {pal.accent_pressed};"
+            if pal.is_3d
+            else " border: none;"
+        )
+        self._input_frame.setStyleSheet(
+            f"QFrame#UrlInputFrame {{ background: {pal.surface}; border: 1px solid {pal.border};"
+            f"{bevel_card} border-radius: 10px; }}"
+            f"QFrame#UrlInputFrame:focus-within {{ border-color: {pal.border_strong}; }}"
+        )
+        self._url_input.setStyleSheet(
+            f"QLineEdit {{ background: transparent; border: none; color: {pal.text};"
+            f"  font-size: 13px; selection-background-color: {pal.border_strong}; }}"
+        )
+        self._paste_btn.setStyleSheet(
+            f"QPushButton {{ background: {pal.surface_alt}; color: {pal.text_muted};"
+            f"  border: 1px solid {pal.border}; border-radius: 7px;"
+            "  padding: 0 10px; font-size: 11px; font-weight: 500; }"
+            f"QPushButton:hover {{ color: {pal.text}; background: {pal.surface_hover};"
+            f"  border-color: {pal.border_strong}; }}"
+        )
+        self._options_card.setStyleSheet(
+            f"QFrame#OptionsCard {{ background: {pal.surface}; border: 1px solid {pal.border};"
+            f"{bevel_card} border-radius: 12px; }}"
+        )
+        self._card_divider.setStyleSheet(f"background: {pal.divider}; border: none;")
+        self._download_btn.setStyleSheet(
+            f"QPushButton {{ background: {pal.accent}; color: {pal.accent_text};{bevel_btn}"
+            "  border-radius: 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.3px; }"
+            f"QPushButton:hover {{ background: {pal.accent_hover}; }}"
+            f"QPushButton:pressed {{ background: {pal.accent_pressed}; }}"
+            f"QPushButton:disabled {{ background: {pal.surface_alt}; color: {pal.text_subtle}; }}"
+        )
+        self._hint_label.setStyleSheet(
+            f"color: {pal.text_subtle}; font-size: 11px; background: transparent;"
+        )
+        self._footer.setStyleSheet(
+            f"QFrame#HomeFooter {{ background: transparent; border: none; border-top: 1px solid {pal.divider}; }}"
+        )
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)

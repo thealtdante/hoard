@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QPushButton, QWidget
 
 from baixar.home_ui.advanced_state import AdvancedOptions
+from baixar.theme import ThemePalette, theme_manager
 
 _TRIGGER_STYLE = (
     "QPushButton {"
@@ -43,7 +44,28 @@ class AdvancedBar(QWidget):
         self._trigger_btn.clicked.connect(self.open_requested.emit)
 
         self._pills: list[QPushButton] = []
+        self._pill_style = ""
         self._layout.addWidget(self._trigger_btn, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        theme_manager.theme_changed.connect(self.apply_theme)
+        self.apply_theme(theme_manager.current)
+
+    def apply_theme(self, pal: ThemePalette) -> None:
+        self._trigger_btn.setStyleSheet(
+            f"QPushButton {{ background: transparent; color: {pal.text_muted};"
+            f"  border: 1px solid {pal.border}; border-radius: 11px;"
+            "  padding: 3px 12px; font-size: 11px; font-weight: 500; }"
+            f"QPushButton:hover {{ color: {pal.text}; border-color: {pal.border_strong};"
+            f"  background: {pal.surface_hover}; }}"
+        )
+        self._pill_style = (
+            f"QPushButton {{ background: {pal.surface_alt}; color: {pal.text};"
+            f"  border: 1px solid {pal.border}; border-radius: 10px;"
+            "  padding: 3px 9px; font-size: 10px; font-weight: 500; }"
+            f"QPushButton:hover {{ background: {pal.surface_hover}; border-color: {pal.border_strong}; }}"
+        )
+        for pill in self._pills:
+            pill.setStyleSheet(self._pill_style)
 
     def sync_options(self, options: AdvancedOptions) -> None:
         for pill in self._pills:
@@ -61,7 +83,7 @@ class AdvancedBar(QWidget):
             pill.setCursor(Qt.CursorShape.PointingHandCursor)
             pill.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             pill.setToolTip(f"Remover {label}")
-            pill.setStyleSheet(_PILL_STYLE)
+            pill.setStyleSheet(self._pill_style)
             pill.clicked.connect(lambda _=False, k=key: self.tag_cleared.emit(k))
             self._layout.insertWidget(insert_pos, pill, 0, Qt.AlignmentFlag.AlignVCenter)
             self._pills.append(pill)
@@ -72,7 +94,7 @@ class AdvancedBar(QWidget):
             more.setCursor(Qt.CursorShape.PointingHandCursor)
             more.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             more.setToolTip("Ver todas as opções avançadas")
-            more.setStyleSheet(_PILL_STYLE)
+            more.setStyleSheet(self._pill_style)
             more.clicked.connect(self.open_requested.emit)
             self._layout.insertWidget(insert_pos, more, 0, Qt.AlignmentFlag.AlignVCenter)
             self._pills.append(more)
