@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, Qt
-from PySide6.QtGui import QColor, QKeyEvent, QMouseEvent, QPainter, QPaintEvent
+from PySide6.QtCore import QEvent, QObject, QRectF, Qt
+from PySide6.QtGui import QColor, QKeyEvent, QMouseEvent, QPainter, QPainterPath, QPaintEvent
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
@@ -174,7 +174,26 @@ class SettingsModal(QWidget):
     def paintEvent(self, event: QPaintEvent) -> None:
         del event
         painter = QPainter(self)
-        painter.fillRect(self.rect(), self.BACKDROP_COLOR)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        win = self.window()
+        full_bleed = win is not None and (win.isMaximized() or win.isFullScreen())
+        if full_bleed:
+            painter.fillRect(self.rect(), self.BACKDROP_COLOR)
+            return
+
+        r = 13.0
+        w = float(self.width())
+        h = float(self.height())
+        path = QPainterPath()
+        path.moveTo(0.0, 0.0)
+        path.lineTo(w, 0.0)
+        path.lineTo(w, h - r)
+        path.arcTo(QRectF(w - 2 * r, h - 2 * r, 2 * r, 2 * r), 0.0, -90.0)
+        path.lineTo(r, h)
+        path.arcTo(QRectF(0.0, h - 2 * r, 2 * r, 2 * r), -90.0, -90.0)
+        path.closeSubpath()
+        painter.fillPath(path, self.BACKDROP_COLOR)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if not self._card.geometry().contains(event.position().toPoint()):
