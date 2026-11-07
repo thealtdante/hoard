@@ -6,12 +6,13 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import (
     QAbstractButton,
-    QScrollArea,
-    QVBoxLayout,
-    QWidget,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QScrollArea,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
 )
 
 from baixar.theme import THEMES, ThemePalette, theme_manager
@@ -58,8 +59,10 @@ class _ThemeCard(QAbstractButton):
         text_col.setContentsMargins(0, 0, 0, 0)
         text_col.setSpacing(1)
         self._name = QLabel(target.name, self)
+        self._name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self._name.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._sub = QLabel(target.subtitle, self)
+        self._sub.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self._sub.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         text_col.addWidget(self._name)
         text_col.addWidget(self._sub)
@@ -116,8 +119,14 @@ class ThemeSettingsTab(QWidget):
 
         scroll = QScrollArea(self)
         scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+        scroll.setStyleSheet(
+            "QScrollArea { background: transparent; border: none; }"
+            "QScrollBar:vertical { background: transparent; width: 6px; margin: 0; }"
+            "QScrollBar::handle:vertical { background: #2A2A2A; border-radius: 3px; min-height: 24px; }"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+        )
 
         container = QWidget(scroll)
         container.setStyleSheet("background: transparent;")

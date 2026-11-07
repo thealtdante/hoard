@@ -41,7 +41,7 @@ THEMES: tuple[ThemePalette, ...] = (
     ThemePalette(
         key="default",
         name="Padrão",
-        subtitle="Preto puro minimalista",
+        subtitle="Preto minimalista",
         is_light=False,
         is_3d=False,
         bg="#000000",
@@ -71,7 +71,7 @@ THEMES: tuple[ThemePalette, ...] = (
     ThemePalette(
         key="whitemode",
         name="White Mode",
-        subtitle="Claro limpo de alto contraste",
+        subtitle="Claro de alto contraste",
         is_light=True,
         is_3d=False,
         bg="#FAFAFA",
@@ -101,7 +101,7 @@ THEMES: tuple[ThemePalette, ...] = (
     ThemePalette(
         key="dark_oled_3d",
         name="Dark OLED 3D",
-        subtitle="Preto OLED puro com relevo 3D monocromático",
+        subtitle="Preto OLED com relevo 3D",
         is_light=False,
         is_3d=True,
         bg="#000000",
@@ -131,7 +131,7 @@ THEMES: tuple[ThemePalette, ...] = (
     ThemePalette(
         key="amber_terminal",
         name="Âmbar Terminal",
-        subtitle="Fósforo retrô quente e tátil",
+        subtitle="Fósforo retrô",
         is_light=False,
         is_3d=False,
         bg="#080604",
@@ -161,7 +161,7 @@ THEMES: tuple[ThemePalette, ...] = (
     ThemePalette(
         key="nord_slate",
         name="Nord Slate",
-        subtitle="Azul-ardósia suave para uso contínuo",
+        subtitle="Azul-ardósia suave",
         is_light=False,
         is_3d=False,
         bg="#0D1117",
