@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QPushButton,
     QVBoxLayout,
     QWidget,
 )
@@ -41,10 +42,12 @@ class GeneralSettingsTab(QWidget):
     download_dir_changed = Signal(Path)
     quality_pref_changed = Signal(str)
     turbo_changed = Signal(bool)
+    install_aria2_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._download_dir = default_downloads_dir()
+        self._aria2_available = False
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -126,10 +129,34 @@ class GeneralSettingsTab(QWidget):
         turbo_row.addLayout(turbo_text, 1)
 
         self._turbo_toggle = ToggleSwitch(checked=True, parent=self)
-        self._turbo_toggle.toggled.connect(self.turbo_changed.emit)
+        self._turbo_toggle.toggled.connect(self._on_turbo_toggled)
         turbo_row.addWidget(self._turbo_toggle, 0, Qt.AlignmentFlag.AlignVCenter)
 
         layout.addLayout(turbo_row)
+
+        # Inline warning shown when Turbo is enabled without aria2c installed
+        self._turbo_warn = QFrame(self)
+        self._turbo_warn.setObjectName("TurboWarn")
+        warn_layout = QHBoxLayout(self._turbo_warn)
+        warn_layout.setContentsMargins(10, 7, 10, 7)
+        warn_layout.setSpacing(8)
+
+        self._turbo_warn_lbl = QLabel(
+            "aria2 não instalado. Instale para usar o Modo Turbo.", self._turbo_warn
+        )
+        self._turbo_warn_lbl.setWordWrap(True)
+        warn_layout.addWidget(self._turbo_warn_lbl, 1)
+
+        self._install_aria_btn = QPushButton("Instalar aria2", self._turbo_warn)
+        self._install_aria_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._install_aria_btn.setFixedHeight(24)
+        self._install_aria_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._install_aria_btn.clicked.connect(self.install_aria2_requested.emit)
+        warn_layout.addWidget(self._install_aria_btn)
+
+        self._turbo_warn.hide()
+        layout.addWidget(self._turbo_warn)
+
         layout.addStretch(1)
 
         theme_manager.theme_changed.connect(self.apply_theme)
@@ -144,6 +171,18 @@ class GeneralSettingsTab(QWidget):
             div.setStyleSheet(f"background: {pal.divider}; border: none;")
         self._turbo_desc.setStyleSheet(
             f"color: {pal.text_subtle}; font-size: 11px; background: transparent;"
+        )
+        self._turbo_warn.setStyleSheet(
+            f"QFrame#TurboWarn {{ background: {pal.surface_alt}; border: 1px solid #F5A623;"
+            "  border-radius: 8px; }"
+        )
+        self._turbo_warn_lbl.setStyleSheet(
+            "color: #F5A623; font-size: 11px; background: transparent;"
+        )
+        self._install_aria_btn.setStyleSheet(
+            f"QPushButton {{ background: #F5A623; color: #000000; border: none;"
+            "  border-radius: 6px; padding: 0 10px; font-size: 11px; font-weight: 600; }"
+            "QPushButton:hover { background: #FFB73B; }"
         )
         self._path_edit.setStyleSheet(
             f"QLineEdit {{ background: {pal.surface_alt}; color: {pal.text};"
@@ -186,6 +225,18 @@ class GeneralSettingsTab(QWidget):
         self._turbo_toggle.blockSignals(True)
         self._turbo_toggle.setChecked(turbo_enabled)
         self._turbo_toggle.blockSignals(False)
+        self._sync_turbo_warning()
+
+    def set_aria2_available(self, available: bool) -> None:
+        self._aria2_available = available
+        self._sync_turbo_warning()
+
+    def _on_turbo_toggled(self, checked: bool) -> None:
+        self._sync_turbo_warning()
+        self.turbo_changed.emit(checked)
+
+    def _sync_turbo_warning(self) -> None:
+        self._turbo_warn.setVisible(self._turbo_toggle.isChecked() and not self._aria2_available)
 
     def _make_label(self, text: str) -> QLabel:
         lbl = QLabel(text, self)

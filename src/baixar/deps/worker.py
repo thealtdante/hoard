@@ -12,6 +12,31 @@ from baixar.deps.paths import managed_bin_dir
 from baixar.deps.types import DepResult, DepStatus
 
 
+class QuickCheckWorker(QThread):
+    """Fast silent health-check used on app startup and Settings -> Dependências."""
+
+    MIN_DURATION_SEC = 0.45
+    completed = Signal(dict)
+
+    def __init__(self, min_duration: float | None = None, parent=None) -> None:
+        super().__init__(parent)
+        self._min_duration = self.MIN_DURATION_SEC if min_duration is None else min_duration
+
+    def run(self) -> None:
+        started = time.monotonic()
+        bin_dir = managed_bin_dir()
+        results: dict[str, DepResult] = {}
+        for spec in DEPENDENCY_SPECS:
+            if self.isInterruptionRequested():
+                return
+            results[spec.key] = check_dependency(spec, bin_dir)
+
+        remaining = self._min_duration - (time.monotonic() - started)
+        if remaining > 0 and not self.isInterruptionRequested():
+            time.sleep(remaining)
+        self.completed.emit(results)
+
+
 class DepCheckWorker(QThread):
     """Checks all dependencies asynchronously and emits live per-item updates."""
 

@@ -15,6 +15,7 @@ class AppConfig:
     download_dir: str = ""
     quality_preference: str = "1080p"
     turbo_enabled: bool = True
+    setup_done: bool = False
 
 
 def config_file_path() -> Path:
@@ -38,6 +39,7 @@ def load_config() -> AppConfig:
             download_dir=str(raw.get("download_dir", "")),
             quality_preference=str(raw.get("quality_preference", "1080p")),
             turbo_enabled=bool(raw.get("turbo_enabled", True)),
+            setup_done=bool(raw.get("setup_done", False)),
         )
     except (OSError, json.JSONDecodeError, ValueError):
         return AppConfig()

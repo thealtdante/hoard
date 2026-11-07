@@ -9,9 +9,10 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QStackedWidget
 
 from baixar.config import load_config, save_config
+from baixar.deps import DepResult, DepStatus, QuickCheckWorker
 from baixar.home_ui import AdvancedModal, AdvancedOptions, HomeView
 from baixar.settings_ui import SettingsModal
-from baixar.setup_ui import SetupView
+from baixar.setup_ui import SetupView, SplashView
 from baixar.theme import ThemePalette, theme_manager
 from baixar.window import FramelessWindow
 
@@ -38,11 +39,15 @@ def main() -> int:
     stack = QStackedWidget(window.body)
     window.content_layout.addWidget(stack)
 
+    splash_view = SplashView(parent=stack)
     setup_view = SetupView(parent=stack)
     advanced_options = AdvancedOptions()
     home_view = HomeView(advanced_options=advanced_options, parent=stack)
+
+    stack.addWidget(splash_view)
     stack.addWidget(setup_view)
     stack.addWidget(home_view)
+    stack.setCurrentWidget(splash_view)
 
     settings_modal = SettingsModal(host=window.body)
     settings_modal.general_tab.apply_saved(
@@ -75,14 +80,38 @@ def main() -> int:
     home_view.advanced_requested.connect(advanced_modal.open_modal)
     advanced_modal.options_changed.connect(lambda _opts: home_view.sync_advanced_pills())
 
-    def _open_home(_results: dict) -> None:
+    def _open_home(results: dict[str, DepResult]) -> None:
+        cfg.setup_done = True
+        save_config(cfg)
+        settings_modal.sync_deps(results)
         stack.setCurrentWidget(home_view)
         home_view.focus_input()
 
     setup_view.setup_completed.connect(_open_home)
 
+    boot_worker = QuickCheckWorker(parent=window)
+
+    def _on_boot_checked(results: dict[str, DepResult]) -> None:
+        splash_view.stop_animation()
+        settings_modal.sync_deps(results)
+        missing_critical = any(
+            r.required and r.status != DepStatus.OK for r in results.values()
+        )
+        if not cfg.setup_done or missing_critical:
+            stack.setCurrentWidget(setup_view)
+            setup_view.start_check()
+        else:
+            stack.setCurrentWidget(home_view)
+            home_view.focus_input()
+
+    boot_worker.completed.connect(_on_boot_checked)
+
+    def _start_boot() -> None:
+        splash_view.start_animation()
+        boot_worker.start()
+
     _center_on_screen(window)
     window.show()
-    QTimer.singleShot(0, setup_view.start_check)
+    QTimer.singleShot(0, _start_boot)
 
     return app.exec()

@@ -2,7 +2,7 @@
 
 from baixar.deps.checker import DEPENDENCY_SPECS, check_dependency
 from baixar.deps.types import DepResult, DepSpec, DepStatus
-from baixar.deps.worker import DepCheckWorker, DepInstallWorker
+from baixar.deps.worker import DepCheckWorker, DepInstallWorker, QuickCheckWorker
 
 __all__ = [
     "DEPENDENCY_SPECS",
@@ -11,5 +11,6 @@ __all__ = [
     "DepResult",
     "DepSpec",
     "DepStatus",
+    "QuickCheckWorker",
     "check_dependency",
 ]
