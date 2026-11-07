@@ -171,6 +171,22 @@ class GeneralSettingsTab(QWidget):
     def turbo_enabled(self) -> bool:
         return self._turbo_toggle.isChecked()
 
+    def apply_saved(self, download_dir: str, quality_pref: str, turbo_enabled: bool) -> None:
+        if download_dir:
+            self._download_dir = Path(download_dir)
+            self._path_edit.setText(str(self._download_dir))
+            self._path_edit.setToolTip(str(self._download_dir))
+
+        idx = self._quality_combo.findData(quality_pref)
+        if idx >= 0:
+            self._quality_combo.blockSignals(True)
+            self._quality_combo.setCurrentIndex(idx)
+            self._quality_combo.blockSignals(False)
+
+        self._turbo_toggle.blockSignals(True)
+        self._turbo_toggle.setChecked(turbo_enabled)
+        self._turbo_toggle.blockSignals(False)
+
     def _make_label(self, text: str) -> QLabel:
         lbl = QLabel(text, self)
         self._labels.append(lbl)

@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QStackedWidget
 
+from baixar.config import load_config, save_config
 from baixar.home_ui import AdvancedModal, AdvancedOptions, HomeView
 from baixar.settings_ui import SettingsModal
 from baixar.setup_ui import SetupView
+from baixar.theme import ThemePalette, theme_manager
 from baixar.window import FramelessWindow
 
 
@@ -28,6 +31,9 @@ def main() -> int:
     app.setApplicationName("Hoard")
     app.setOrganizationName("Hoard")
 
+    cfg = load_config()
+    theme_manager.set_theme(cfg.theme)
+
     window = FramelessWindow(title="Hoard")
     stack = QStackedWidget(window.body)
     window.content_layout.addWidget(stack)
@@ -39,7 +45,31 @@ def main() -> int:
     stack.addWidget(home_view)
 
     settings_modal = SettingsModal(host=window.body)
+    settings_modal.general_tab.apply_saved(
+        cfg.download_dir, cfg.quality_preference, cfg.turbo_enabled
+    )
     home_view.settings_requested.connect(settings_modal.open_modal)
+
+    def _on_theme_changed(pal: ThemePalette) -> None:
+        cfg.theme = pal.key
+        save_config(cfg)
+
+    def _on_dir_changed(path: Path) -> None:
+        cfg.download_dir = str(path)
+        save_config(cfg)
+
+    def _on_quality_changed(code: str) -> None:
+        cfg.quality_preference = code
+        save_config(cfg)
+
+    def _on_turbo_changed(enabled: bool) -> None:
+        cfg.turbo_enabled = enabled
+        save_config(cfg)
+
+    theme_manager.theme_changed.connect(_on_theme_changed)
+    settings_modal.general_tab.download_dir_changed.connect(_on_dir_changed)
+    settings_modal.general_tab.quality_pref_changed.connect(_on_quality_changed)
+    settings_modal.general_tab.turbo_changed.connect(_on_turbo_changed)
 
     advanced_modal = AdvancedModal(host=window.body, options=advanced_options)
     home_view.advanced_requested.connect(advanced_modal.open_modal)

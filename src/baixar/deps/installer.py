@@ -161,6 +161,7 @@ def _install_aria2(bin_dir: Path, on_progress: ProgressCallback | None) -> None:
         ("darwin", "x86_64"): "https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-osx-darwin.tar.bz2",
         ("darwin", "arm64"): "https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-osx-darwin.tar.bz2",
         ("windows", "x86_64"): "https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip",
+        ("windows", "arm64"): "https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip",
     }.get((os_name, arch))
     if not url:
         raise RuntimeError(f"Plataforma não suportada para aria2: {os_name}/{arch}")
