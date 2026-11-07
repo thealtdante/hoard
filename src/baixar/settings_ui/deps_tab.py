@@ -40,19 +40,20 @@ class _DepHealthRow(QWidget):
         layout.setSpacing(8)
 
         self._dot = QLabel("●", self)
-        self._dot.setFixedWidth(12)
+        self._dot.setFixedWidth(10)
         layout.addWidget(self._dot)
 
-        self._name = QLabel(spec.label, self)
+        short_name = "aria2" if spec.key == "aria2" else spec.label
+        self._name = QLabel(short_name, self)
         layout.addWidget(self._name)
 
-        self._tag = QLabel("essencial" if spec.required else "opcional", self)
-        layout.addWidget(self._tag)
+        self._version = QLabel("", self)
+        layout.addWidget(self._version)
 
         layout.addStretch(1)
 
-        self._detail = QLabel("...", self)
-        layout.addWidget(self._detail)
+        self._status_lbl = QLabel("...", self)
+        layout.addWidget(self._status_lbl)
 
         self._btn = QPushButton("Instalar", self)
         self._btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -77,8 +78,8 @@ class _DepHealthRow(QWidget):
         self._name.setStyleSheet(
             f"color: {pal.text}; font-size: 12px; font-weight: 500; background: transparent;"
         )
-        self._tag.setStyleSheet(
-            f"color: {pal.text_subtle}; font-size: 10px; background: transparent;"
+        self._version.setStyleSheet(
+            f"color: {pal.text_subtle}; font-size: 11px; background: transparent;"
         )
         self._btn.setStyleSheet(
             f"QPushButton {{ background: {pal.surface_hover}; color: {pal.text};"
@@ -92,8 +93,9 @@ class _DepHealthRow(QWidget):
         res = self._last_result
         if res is None:
             self._dot.setStyleSheet(f"color: {pal.text_subtle}; font-size: 9px; background: transparent;")
-            self._detail.setText("verificando...")
-            self._detail.setStyleSheet(f"color: {pal.text_subtle}; font-size: 11px; background: transparent;")
+            self._version.setText("")
+            self._status_lbl.setText("...")
+            self._status_lbl.setStyleSheet(f"color: {pal.text_subtle}; font-size: 11px; background: transparent;")
             self._btn.hide()
             return
 
@@ -109,9 +111,26 @@ class _DepHealthRow(QWidget):
         status_color = color_map.get(res.status, pal.text_muted)
         self._dot.setStyleSheet(f"color: {status_color}; font-size: 9px; background: transparent;")
 
-        text = f"ok · {res.detail}" if res.status == DepStatus.OK and res.detail else (res.detail or res.status.value)
-        self._detail.setText(text)
-        self._detail.setStyleSheet(f"color: {status_color}; font-size: 11px; background: transparent;")
+        self._version.setText(res.version if res.status == DepStatus.OK else "")
+        self.setToolTip(res.detail or "")
+
+        if res.status == DepStatus.OK:
+            status_text = "ok"
+        elif res.status == DepStatus.INSTALLING:
+            status_text = f"{res.progress}%" if res.progress is not None else "instalando..."
+        elif res.status == DepStatus.MISSING:
+            status_text = "ausente"
+        elif res.status == DepStatus.OPTIONAL_MISSING:
+            status_text = "opcional"
+        elif res.status == DepStatus.ERROR:
+            status_text = "erro"
+        else:
+            status_text = "..."
+
+        self._status_lbl.setText(status_text)
+        self._status_lbl.setStyleSheet(
+            f"color: {status_color}; font-size: 11px; font-weight: 500; background: transparent;"
+        )
 
         if res.status in (DepStatus.MISSING, DepStatus.OPTIONAL_MISSING):
             self._btn.setText("Instalar")
@@ -153,6 +172,7 @@ class DepsSettingsTab(QWidget):
 
         scroll = QScrollArea(self)
         scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
 
