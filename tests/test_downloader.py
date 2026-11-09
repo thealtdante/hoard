@@ -1,0 +1,136 @@
+"""Unit tests verifying every frontend option routes cleanly to yt-dlp backend."""
+
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+from baixar.deps import DepResult, DepStatus
+from baixar.downloader import AdvancedOptions, DownloadRequest, build_command, parse_progress_line
+
+
+def _fake_deps(with_aria2: bool = True) -> dict[str, DepResult]:
+    deps = {
+        "yt-dlp": DepResult("yt-dlp", "yt-dlp", DepStatus.OK, True, "2026.1", "sistema", Path("yt-dlp")),
+        "ffmpeg": DepResult("ffmpeg", "ffmpeg", DepStatus.OK, True, "7.0", "sistema", Path("ffmpeg")),
+        "ffprobe": DepResult("ffprobe", "ffprobe", DepStatus.OK, True, "7.0", "sistema", Path("ffprobe")),
+    }
+    if with_aria2:
+        deps["aria2"] = DepResult("aria2", "aria2", DepStatus.OK, False, "1.37", "sistema", Path("aria2c"))
+    return deps
+
+
+class TestCommandBuilder(unittest.TestCase):
+    def test_video_quality_and_turbo_enabled(self) -> None:
+        req = DownloadRequest(
+            url="https://example.com/v",
+            mode="video",
+            fmt="MP4",
+            quality="1080p",
+            output_dir=Path("Downloads"),
+            turbo_enabled=True,
+        )
+        argv, _env = build_command(req, _fake_deps(with_aria2=True))
+        self.assertIn("bv*[height<=1080]+ba/b[height<=1080]/best", argv)
+        self.assertIn("--merge-output-format", argv)
+        self.assertIn("mp4", argv)
+        self.assertIn("http,https:aria2c", argv)
+        self.assertIn("--no-playlist", argv)
+
+    def test_clip_disables_aria2_automatically(self) -> None:
+        adv = AdvancedOptions(clip_start="00:15", clip_end="01:30")
+        req = DownloadRequest(
+            url="https://example.com/v",
+            mode="video",
+            fmt="MKV",
+            quality="best",
+            output_dir=Path("Downloads"),
+            turbo_enabled=True,
+            advanced=adv,
+        )
+        argv, _env = build_command(req, _fake_deps(with_aria2=True))
+        self.assertIn("--download-sections", argv)
+        self.assertIn("*00:15-01:30", argv)
+        self.assertNotIn("http,https:aria2c", argv)
+
+    def test_audio_mp3_and_lossless_wav(self) -> None:
+        req_mp3 = DownloadRequest(
+            url="https://example.com/a",
+            mode="audio",
+            fmt="MP3",
+            quality="320k",
+            output_dir=Path("Downloads"),
+            turbo_enabled=False,
+        )
+        argv_mp3, _ = build_command(req_mp3, _fake_deps(with_aria2=False))
+        self.assertIn("-x", argv_mp3)
+        self.assertIn("mp3", argv_mp3)
+        self.assertIn("320K", argv_mp3)
+        self.assertIn("--embed-thumbnail", argv_mp3)
+
+        req_wav = DownloadRequest(
+            url="https://example.com/a",
+            mode="audio",
+            fmt="WAV",
+            quality="24bit",
+            output_dir=Path("Downloads"),
+            turbo_enabled=False,
+        )
+        argv_wav, _ = build_command(req_wav, _fake_deps(with_aria2=False))
+        self.assertIn("wav", argv_wav)
+        self.assertNotIn("--embed-thumbnail", argv_wav)
+        self.assertIn("ExtractAudio:-ar 48000 -sample_fmt s32", argv_wav)
+
+    def test_all_advanced_options_mapped(self) -> None:
+        adv = AdvancedOptions(
+            cookies_source="firefox",
+            subtitles=True,
+            subtitles_lang="pt",
+            embed_metadata=True,
+            sponsorblock=True,
+            playlist_mode="all",
+            playlist_items="1-3",
+            codec_preset="compat",
+            extra_args="--limit-rate 5M",
+        )
+        req = DownloadRequest(
+            url="https://example.com/list",
+            mode="video",
+            fmt="MP4",
+            quality="720p",
+            output_dir=Path("Downloads"),
+            turbo_enabled=False,
+            advanced=adv,
+        )
+        argv, _ = build_command(req, _fake_deps(with_aria2=False))
+        self.assertIn("--cookies-from-browser", argv)
+        self.assertIn("firefox", argv)
+        self.assertIn("--write-subs", argv)
+        self.assertIn("--embed-subs", argv)
+        self.assertIn("--sponsorblock-remove", argv)
+        self.assertIn("--yes-playlist", argv)
+        self.assertIn("1-3", argv)
+        self.assertIn("vcodec:h264,acodec:aac,ext:mp4:m4a", argv)
+        self.assertIn("--limit-rate", argv)
+        self.assertIn("5M", argv)
+
+
+class TestProgressParser(unittest.TestCase):
+    def test_parses_ytdlp_and_aria2_progress(self) -> None:
+        p1 = parse_progress_line("[download]  42.5% of 50.00MiB at 8.12MiB/s ETA 00:04")
+        self.assertIsNotNone(p1)
+        assert p1 is not None
+        self.assertAlmostEqual(p1.percent or 0.0, 42.5)
+        self.assertEqual(p1.speed, "8.12MiB/s")
+        self.assertEqual(p1.eta, "00:04")
+
+        p2 = parse_progress_line("[#a1b2c3 12MiB/50MiB(24%) CN:16 DL:9.4MiB ETA:4s]")
+        self.assertIsNotNone(p2)
+        assert p2 is not None
+        self.assertAlmostEqual(p2.percent or 0.0, 24.0)
+        self.assertEqual(p2.speed, "9.4MiB")
+        self.assertEqual(p2.eta, "4s")
+
+
+if __name__ == "__main__":
+    unittest.main()

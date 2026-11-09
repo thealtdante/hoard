@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from copy import deepcopy
 from pathlib import Path
 
 from PySide6.QtCore import QTimer
@@ -10,6 +11,7 @@ from PySide6.QtWidgets import QApplication, QStackedWidget
 
 from baixar.config import load_config, save_config
 from baixar.deps import DepResult, DepStatus, QuickCheckWorker
+from baixar.downloader import DownloadRequest, DownloadResult, DownloadWorker
 from baixar.home_ui import AdvancedModal, AdvancedOptions, HomeView
 from baixar.settings_ui import SettingsModal
 from baixar.setup_ui import SetupView, SplashView
@@ -43,6 +45,7 @@ def main() -> int:
     setup_view = SetupView(parent=stack)
     advanced_options = AdvancedOptions()
     home_view = HomeView(advanced_options=advanced_options, parent=stack)
+    home_view.set_default_quality(cfg.quality_preference)
 
     stack.addWidget(splash_view)
     stack.addWidget(setup_view)
@@ -55,6 +58,15 @@ def main() -> int:
     )
     home_view.settings_requested.connect(settings_modal.open_modal)
 
+    deps_state: dict[str, DepResult] = {}
+    active_worker: list[DownloadWorker | None] = [None]
+
+    def _update_deps(results: dict[str, DepResult]) -> None:
+        deps_state.clear()
+        deps_state.update(results)
+
+    settings_modal.deps_tab.deps_updated.connect(_update_deps)
+
     def _on_theme_changed(pal: ThemePalette) -> None:
         cfg.theme = pal.key
         save_config(cfg)
@@ -66,6 +78,7 @@ def main() -> int:
     def _on_quality_changed(code: str) -> None:
         cfg.quality_preference = code
         save_config(cfg)
+        home_view.set_default_quality(code)
 
     def _on_turbo_changed(enabled: bool) -> None:
         cfg.turbo_enabled = enabled
@@ -80,9 +93,43 @@ def main() -> int:
     home_view.advanced_requested.connect(advanced_modal.open_modal)
     advanced_modal.options_changed.connect(lambda _opts: home_view.sync_advanced_pills())
 
+    def _on_download_requested(url: str, mode: str, fmt: str, quality: str) -> None:
+        if active_worker[0] is not None and active_worker[0].isRunning():
+            return
+
+        req = DownloadRequest(
+            url=url,
+            mode=mode,
+            fmt=fmt,
+            quality=quality,
+            output_dir=settings_modal.general_tab.download_dir,
+            turbo_enabled=settings_modal.general_tab.turbo_enabled,
+            advanced=deepcopy(advanced_options),
+        )
+        worker = DownloadWorker(req, deps_state, parent=window)
+        active_worker[0] = worker
+        home_view.set_downloading(True)
+        worker.progress_changed.connect(home_view.update_progress)
+
+        def _on_done(res: DownloadResult) -> None:
+            active_worker[0] = None
+            home_view.show_download_result(res)
+
+        worker.completed.connect(_on_done)
+        worker.start()
+
+    def _on_cancel_requested() -> None:
+        worker = active_worker[0]
+        if worker is not None and worker.isRunning():
+            worker.cancel()
+
+    home_view.download_requested.connect(_on_download_requested)
+    home_view.cancel_requested.connect(_on_cancel_requested)
+
     def _open_home(results: dict[str, DepResult]) -> None:
         cfg.setup_done = True
         save_config(cfg)
+        _update_deps(results)
         settings_modal.sync_deps(results)
         stack.setCurrentWidget(home_view)
         home_view.focus_input()
@@ -93,6 +140,7 @@ def main() -> int:
 
     def _on_boot_checked(results: dict[str, DepResult]) -> None:
         splash_view.stop_animation()
+        _update_deps(results)
         settings_modal.sync_deps(results)
         missing_critical = any(
             r.required and r.status != DepStatus.OK for r in results.values()

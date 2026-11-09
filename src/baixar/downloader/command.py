@@ -1,0 +1,179 @@
+"""Pure cross-platform yt-dlp command and environment builder."""
+
+from __future__ import annotations
+
+import os
+import shlex
+import sys
+from pathlib import Path
+
+from baixar.deps import DepResult, DepStatus
+from baixar.deps.paths import find_binary, managed_bin_dir
+from baixar.downloader.types import DownloadRequest
+
+_VIDEO_SUB_CONTAINERS = frozenset({"mp4", "mkv", "webm", "mov"})
+_THUMBNAIL_AUDIO_FORMATS = frozenset({"mp3", "m4a", "opus", "flac"})
+
+
+def _resolve_yt_dlp_base(deps: dict[str, DepResult]) -> list[str]:
+    hit = deps.get("yt-dlp")
+    if hit and hit.status == DepStatus.OK and hit.path is not None:
+        return [str(hit.path)]
+    path, _ = find_binary("yt-dlp")
+    if path is not None:
+        return [str(path)]
+    return [sys.executable, "-m", "yt_dlp"]
+
+
+def _build_env(deps: dict[str, DepResult]) -> dict[str, str]:
+    env = dict(os.environ)
+    extra_dirs: list[str] = [str(managed_bin_dir())]
+    for dep in deps.values():
+        if dep.path is not None:
+            parent = str(dep.path.parent)
+            if parent not in extra_dirs:
+                extra_dirs.append(parent)
+    current_path = env.get("PATH", "")
+    env["PATH"] = os.pathsep.join([*extra_dirs, current_path]) if current_path else os.pathsep.join(extra_dirs)
+    env["PYTHONUNBUFFERED"] = "1"
+    return env
+
+
+def _format_selector(req: DownloadRequest) -> list[str]:
+    fmt = req.fmt.lower()
+    quality = req.quality.lower()
+
+    if req.mode == "audio":
+        args = ["-x", "--audio-format", fmt]
+        if fmt in ("mp3", "m4a", "opus"):
+            if quality == "best":
+                args += ["--audio-quality", "0"]
+            elif quality.endswith("k"):
+                args += ["--audio-quality", f"{quality.upper()}"]
+        elif fmt in ("flac", "wav"):
+            if quality == "16bit":
+                args += ["--postprocessor-args", "ExtractAudio:-ar 44100 -sample_fmt s16"]
+            elif quality == "24bit":
+                args += ["--postprocessor-args", "ExtractAudio:-ar 48000 -sample_fmt s32"]
+        return args
+
+    # Video mode
+    height_map = {
+        "360p": 360,
+        "480p": 480,
+        "720p": 720,
+        "1080p": 1080,
+        "1440p": 1440,
+        "2160p": 2160,
+    }
+    max_h = height_map.get(quality)
+    if max_h:
+        fmt_expr = f"bv*[height<={max_h}]+ba/b[height<={max_h}]/best"
+    else:
+        fmt_expr = "bv*+ba/best"
+
+    args = ["-f", fmt_expr, "--merge-output-format", fmt]
+    preset = req.advanced.codec_preset
+    if preset == "compat":
+        args += ["-S", "vcodec:h264,acodec:aac,ext:mp4:m4a"]
+    elif preset == "compact":
+        args += ["-S", "vcodec:av01,vcodec:vp9,acodec:opus"]
+    return args
+
+
+def _has_clip(req: DownloadRequest) -> bool:
+    return bool(req.advanced.clip_start.strip() or req.advanced.clip_end.strip())
+
+
+def _is_available(deps: dict[str, DepResult], key: str) -> bool:
+    hit = deps.get(key)
+    return hit is not None and hit.status == DepStatus.OK
+
+
+def build_command(
+    req: DownloadRequest,
+    deps: dict[str, DepResult],
+) -> tuple[list[str], dict[str, str]]:
+    """Build OS-agnostic yt-dlp argv and subprocess environment."""
+    argv = _resolve_yt_dlp_base(deps)
+    argv += [
+        "--newline",
+        "--progress",
+        "--no-color",
+        "--concurrent-fragments",
+        "8",
+        "-P",
+        str(req.output_dir),
+        "-o",
+        "%(title)s [%(id)s].%(ext)s",
+    ]
+
+    # Point yt-dlp explicitly to detected ffmpeg directory when available
+    ffmpeg_dep = deps.get("ffmpeg")
+    if ffmpeg_dep and ffmpeg_dep.path is not None:
+        argv += ["--ffmpeg-location", str(ffmpeg_dep.path.parent)]
+
+    argv += _format_selector(req)
+
+    adv = req.advanced
+
+    # Cookies
+    if adv.cookies_source == "file" and adv.cookies_file.strip():
+        argv += ["--cookies", adv.cookies_file.strip()]
+    elif adv.cookies_source not in ("", "none", "file"):
+        argv += ["--cookies-from-browser", adv.cookies_source]
+
+    # Clip / Section download
+    if _has_clip(req):
+        start = adv.clip_start.strip() or "0"
+        end = adv.clip_end.strip() or "inf"
+        argv += ["--download-sections", f"*{start}-{end}", "--force-keyframes-at-cuts"]
+
+    # Subtitles
+    if adv.subtitles:
+        argv += ["--write-subs", "--write-auto-subs"]
+        if adv.subtitles_lang == "auto":
+            argv += ["--sub-langs", "all,-live_chat"]
+        else:
+            lang = adv.subtitles_lang
+            argv += ["--sub-langs", f"{lang}.*,{lang}"]
+        if adv.embed_subtitles and req.mode == "video" and req.fmt.lower() in _VIDEO_SUB_CONTAINERS:
+            argv += ["--embed-subs"]
+
+    # Metadata & Cover thumbnail
+    if adv.embed_metadata:
+        argv += ["--embed-metadata"]
+        fmt_low = req.fmt.lower()
+        if req.mode == "video" or fmt_low in _THUMBNAIL_AUDIO_FORMATS:
+            argv += ["--embed-thumbnail"]
+
+    # SponsorBlock
+    if adv.sponsorblock:
+        argv += ["--sponsorblock-remove", "sponsor,selfpromo,interaction"]
+
+    # Playlist handling
+    if adv.playlist_mode == "all":
+        argv += ["--yes-playlist"]
+        if adv.playlist_items.strip():
+            argv += ["--playlist-items", adv.playlist_items.strip()]
+    else:
+        argv += ["--no-playlist"]
+
+    # Turbo (aria2c) — enabled for HTTP/HTTPS when installed and not clipping
+    if req.turbo_enabled and _is_available(deps, "aria2") and not _has_clip(req):
+        argv += [
+            "--downloader",
+            "http,https:aria2c",
+            "--downloader-args",
+            "aria2c:-x 16 -s 16 -k 1M --file-allocation=none --summary-interval=1",
+        ]
+
+    # Power-user extra flags (safe cross-platform split, shell=False)
+    if adv.extra_args.strip():
+        try:
+            argv += shlex.split(adv.extra_args.strip(), posix=(os.name != "nt"))
+        except ValueError:
+            argv += adv.extra_args.strip().split()
+
+    argv.append(req.url.strip())
+    return argv, _build_env(deps)

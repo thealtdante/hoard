@@ -2,18 +2,23 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QProgressBar,
     QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
+from baixar.downloader import DownloadProgress, DownloadResult
 from baixar.home_ui.advanced_pills import AdvancedBar
 from baixar.home_ui.advanced_state import AdvancedOptions
 from baixar.home_ui.format_picker import FormatPicker
@@ -24,15 +29,18 @@ from baixar.theme import ThemePalette, theme_manager
 
 
 class HomeView(QWidget):
-    """Minimal pure-black download screen: URL input, formats, quality slider, Download."""
+    """Minimal themed download screen: URL input, formats, quality slider, Download."""
 
     download_requested = Signal(str, str, str, str)
+    cancel_requested = Signal()
     settings_requested = Signal()
     advanced_requested = Signal()
 
     def __init__(self, advanced_options: AdvancedOptions | None = None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.advanced_options = advanced_options or AdvancedOptions()
+        self._is_downloading = False
+        self._last_output_dir: Path | None = None
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -113,11 +121,39 @@ class HomeView(QWidget):
         self._download_btn.clicked.connect(self._on_download_clicked)
         layout.addWidget(self._download_btn)
 
-        # Subtle feedback line (collapsed when empty so vertical center stays exact)
-        self._hint_label = QLabel("", panel)
-        self._hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._hint_label.hide()
-        layout.addWidget(self._hint_label)
+        # 4. Collapsible live download progress & result strip
+        self._status_box = QWidget(panel)
+        status_layout = QVBoxLayout(self._status_box)
+        status_layout.setContentsMargins(0, 0, 0, 0)
+        status_layout.setSpacing(6)
+
+        self._progress_bar = QProgressBar(self._status_box)
+        self._progress_bar.setRange(0, 1000)
+        self._progress_bar.setValue(0)
+        self._progress_bar.setTextVisible(False)
+        self._progress_bar.setFixedHeight(4)
+        self._progress_bar.hide()
+        status_layout.addWidget(self._progress_bar)
+
+        info_row = QHBoxLayout()
+        info_row.setContentsMargins(0, 0, 0, 0)
+        info_row.setSpacing(8)
+
+        self._hint_label = QLabel("", self._status_box)
+        self._hint_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        info_row.addWidget(self._hint_label, 1)
+
+        self._open_dir_btn = QPushButton("Abrir pasta", self._status_box)
+        self._open_dir_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._open_dir_btn.setFixedHeight(22)
+        self._open_dir_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._open_dir_btn.clicked.connect(self._open_last_dir)
+        self._open_dir_btn.hide()
+        info_row.addWidget(self._open_dir_btn)
+
+        status_layout.addLayout(info_row)
+        self._status_box.hide()
+        layout.addWidget(self._status_box)
 
         center_row.addWidget(panel)
         center_row.addStretch(1)
@@ -185,7 +221,17 @@ class HomeView(QWidget):
             f"QPushButton:disabled {{ background: {pal.surface_alt}; color: {pal.text_subtle}; }}"
         )
         self._hint_label.setStyleSheet(
-            f"color: {pal.text_subtle}; font-size: 11px; background: transparent;"
+            f"color: {pal.text_muted}; font-size: 11px; background: transparent;"
+        )
+        self._progress_bar.setStyleSheet(
+            f"QProgressBar {{ background: {pal.border}; border: none; border-radius: 2px; }}"
+            f"QProgressBar::chunk {{ background: {pal.accent}; border-radius: 2px; }}"
+        )
+        self._open_dir_btn.setStyleSheet(
+            f"QPushButton {{ background: {pal.surface_alt}; color: {pal.text};"
+            f"  border: 1px solid {pal.border_strong}; border-radius: 6px;"
+            "  padding: 0 9px; font-size: 10px; font-weight: 500; }"
+            f"QPushButton:hover {{ background: {pal.surface_hover}; }}"
         )
         self._footer.setStyleSheet(
             f"QFrame#HomeFooter {{ background: transparent; border: none; border-top: 1px solid {pal.divider}; }}"
@@ -207,12 +253,73 @@ class HomeView(QWidget):
         self._logo.play_intro()
         self._url_input.setFocus()
 
+    def set_default_quality(self, code: str) -> None:
+        self._quality_slider.set_quality_code(code)
+
+    def set_downloading(self, active: bool) -> None:
+        self._is_downloading = active
+        self._url_input.setEnabled(not active)
+        self._paste_btn.setEnabled(not active)
+        self._format_picker.setEnabled(not active)
+        self._quality_slider.setEnabled(not active)
+        self._download_btn.setText("Cancelar" if active else "Download")
+        if active:
+            self._open_dir_btn.hide()
+            self._progress_bar.setRange(0, 0)  # indeterminate until first %
+            self._progress_bar.show()
+            self._hint_label.setText("Iniciando download...")
+            self._status_box.show()
+            self._logo.set_download_progress(0.02)
+        else:
+            self._logo.set_download_progress(None)
+
+    def update_progress(self, prog: DownloadProgress) -> None:
+        self._status_box.show()
+        self._progress_bar.show()
+        parts = [prog.stage]
+        if prog.percent is not None:
+            self._progress_bar.setRange(0, 1000)
+            self._progress_bar.setValue(int(prog.percent * 10))
+            self._logo.set_download_progress(prog.percent / 100.0)
+            parts.append(f"{prog.percent:.1f}%")
+        if prog.speed:
+            parts.append(prog.speed)
+        if prog.eta:
+            parts.append(f"ETA {prog.eta}")
+        self._hint_label.setText(" · ".join(parts))
+
+    def show_download_result(self, result: DownloadResult) -> None:
+        self.set_downloading(False)
+        self._last_output_dir = result.output_dir
+        self._status_box.show()
+
+        if result.cancelled:
+            self._progress_bar.hide()
+            self._hint_label.setText("Download cancelado.")
+            return
+
+        if result.success:
+            self._progress_bar.setRange(0, 1000)
+            self._progress_bar.setValue(1000)
+            self._progress_bar.show()
+            name = result.filename[:42] + ("…" if len(result.filename) > 42 else "")
+            self._hint_label.setText(f"Concluído · {name}" if name else "Download concluído!")
+            self._open_dir_btn.show()
+            self._logo.trigger_pulse()
+        else:
+            self._progress_bar.hide()
+            self._open_dir_btn.hide()
+            self._hint_label.setText(f"Erro: {result.error}")
+
+    def _open_last_dir(self) -> None:
+        if self._last_output_dir is not None:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._last_output_dir)))
+
     def _on_url_changed(self, text: str) -> None:
         has_text = bool(text.strip())
         self._paste_btn.setText("Limpar" if has_text else "Colar")
-        if has_text:
-            self._hint_label.clear()
-            self._hint_label.hide()
+        if has_text and not self._is_downloading:
+            self._status_box.hide()
 
     def _on_paste_or_clear(self) -> None:
         if self._url_input.text().strip():
@@ -227,10 +334,17 @@ class HomeView(QWidget):
                 self._logo.trigger_pulse()
 
     def _on_download_clicked(self) -> None:
+        if self._is_downloading:
+            self._hint_label.setText("Cancelando...")
+            self.cancel_requested.emit()
+            return
+
         url = self._url_input.text().strip()
         if not url:
+            self._progress_bar.hide()
+            self._open_dir_btn.hide()
             self._hint_label.setText("Cole um link acima para iniciar.")
-            self._hint_label.show()
+            self._status_box.show()
             self._url_input.setFocus()
             return
 
@@ -238,8 +352,4 @@ class HomeView(QWidget):
         mode = self._format_picker.current_mode
         fmt = self._format_picker.current_format
         quality = self._quality_slider.current_option
-        self._hint_label.setText(
-            f"Selecionado: {fmt} · {quality.detail_label} (backend ainda não conectado)"
-        )
-        self._hint_label.show()
         self.download_requested.emit(url, mode, fmt, quality.code)

@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from baixar.deps import DepResult, DepStatus
+from baixar.settings_ui.about_tab import AboutSettingsTab
 from baixar.settings_ui.deps_tab import DepsSettingsTab
 from baixar.settings_ui.general_tab import GeneralSettingsTab
 from baixar.settings_ui.theme_tab import ThemeSettingsTab
@@ -102,11 +103,11 @@ class SettingsModal(QWidget):
         self.general_tab = GeneralSettingsTab(self._pages)
         self.deps_tab = DepsSettingsTab(self._pages)
         self.theme_tab = ThemeSettingsTab(self._pages)
-        self._about_label = QLabel("Informações sobre o Hoard em breve.", self._pages)
+        self.about_tab = AboutSettingsTab(self._pages)
         self._pages.addWidget(self.general_tab)
         self._pages.addWidget(self.deps_tab)
         self._pages.addWidget(self.theme_tab)
-        self._pages.addWidget(self._make_empty_page(self._about_label))
+        self._pages.addWidget(self.about_tab)
         right_layout.addWidget(self._pages, 1)
 
         self.deps_tab.deps_updated.connect(self._on_deps_updated)
@@ -155,9 +156,6 @@ class SettingsModal(QWidget):
         )
         self._section_title.setStyleSheet(
             f"color: {pal.text}; font-size: 15px; font-weight: 600; background: transparent;"
-        )
-        self._about_label.setStyleSheet(
-            f"color: {pal.text_subtle}; font-size: 12px; background: transparent;"
         )
         nav_style = (
             f"QPushButton {{ background: transparent; color: {pal.text_muted}; border: none;"

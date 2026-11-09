@@ -124,6 +124,12 @@ class QualitySlider(QWidget):
         idx = max(0, min(len(self._options) - 1, self._slider.value()))
         return self._options[idx]
 
+    def set_quality_code(self, code: str) -> None:
+        for idx, opt in enumerate(self._options):
+            if opt.code == code:
+                self._slider.setValue(idx)
+                return
+
     def set_mode_and_format(self, mode: str, fmt: str) -> None:
         if mode == "video":
             options = VIDEO_QUALITIES
