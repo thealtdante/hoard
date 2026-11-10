@@ -1,4 +1,4 @@
-"""Real-time stdout/stderr progress parser for yt-dlp and aria2c."""
+"""Real-time stdout/stderr progress parser for yt-dlp, aria2c, and ffmpeg."""
 
 from __future__ import annotations
 
@@ -15,12 +15,50 @@ _YTDLP_PCT_RE = re.compile(
 _ARIA2_PCT_RE = re.compile(r"\((\d+)%\)")
 _ARIA2_DL_RE = re.compile(r"DL:([^\s\]]+)")
 _ARIA2_ETA_RE = re.compile(r"ETA:([^\s\]]+)")
-_DEST_RE = re.compile(r"\[(?:download|Merger|ExtractAudio)\]\s+(?:Destination:|Merging formats into)\s+\"?(.+?)\"?$")
+_FFMPEG_TIME_RE = re.compile(r"time=(\d+):(\d+):(\d+(?:\.\d+)?)")
+_FFMPEG_SIZE_RE = re.compile(r"(?:size|Lsize)=\s*([^\s]+)")
+_FFMPEG_SPEED_RE = re.compile(r"speed=\s*([^\s]+)")
+_DEST_RE = re.compile(
+    r"\[(?:download|Merger|ExtractAudio)\]\s+(?:Destination:|Merging formats into)\s+\"?(.+?)\"?$"
+)
 _ALREADY_RE = re.compile(r"\[download\]\s+(.+?)\s+has already been downloaded")
 
 
-def parse_progress_line(line: str, current_file: str = "") -> DownloadProgress | None:
-    """Parse a single yt-dlp/aria2c output line into a DownloadProgress update."""
+def parse_timestamp_sec(raw: str) -> float | None:
+    """Parse 'SS', 'MM:SS', or 'HH:MM:SS(.ms)' into seconds."""
+    text = raw.strip()
+    if not text:
+        return None
+    parts = text.split(":")
+    try:
+        nums = [float(p) for p in parts]
+    except ValueError:
+        return None
+    if len(nums) == 1:
+        return nums[0]
+    if len(nums) == 2:
+        return nums[0] * 60.0 + nums[1]
+    if len(nums) == 3:
+        return nums[0] * 3600.0 + nums[1] * 60.0 + nums[2]
+    return None
+
+
+def compute_clip_duration(start_raw: str, end_raw: str) -> float | None:
+    """Return expected clip duration in seconds when both bounds are known."""
+    end_sec = parse_timestamp_sec(end_raw)
+    if end_sec is None:
+        return None
+    start_sec = parse_timestamp_sec(start_raw) or 0.0
+    diff = end_sec - start_sec
+    return diff if diff > 0 else None
+
+
+def parse_progress_line(
+    line: str,
+    current_file: str = "",
+    clip_duration_sec: float | None = None,
+) -> DownloadProgress | None:
+    """Parse a single yt-dlp/aria2c/ffmpeg output line into DownloadProgress."""
     text = line.strip()
     if not text:
         return None
@@ -71,6 +109,30 @@ def parse_progress_line(line: str, current_file: str = "") -> DownloadProgress |
                 eta=eta,
                 filename=current_file,
             )
+
+    # ffmpeg live progress (used by --download-sections clips and conversions)
+    ff_time = _FFMPEG_TIME_RE.search(text)
+    if ff_time:
+        hh, mm, ss = int(ff_time.group(1)), int(ff_time.group(2)), float(ff_time.group(3))
+        elapsed = hh * 3600.0 + mm * 60.0 + ss
+        size_m = _FFMPEG_SIZE_RE.search(text)
+        speed_m = _FFMPEG_SPEED_RE.search(text)
+
+        size_str = size_m.group(1) if size_m and size_m.group(1) != "N/A" else ""
+        speed_str = speed_m.group(1) if speed_m and speed_m.group(1) != "N/A" else ""
+
+        pct: float | None = None
+        if clip_duration_sec and clip_duration_sec > 0:
+            pct = min(99.5, max(0.0, (elapsed / clip_duration_sec) * 100.0))
+
+        stage = f"Recortando ({size_str})" if size_str else "Recortando..."
+        return DownloadProgress(
+            percent=pct,
+            stage=stage,
+            speed=speed_str,
+            eta=f"{hh:02d}:{mm:02d}:{int(ss):02d}" if pct is None else "",
+            filename=current_file,
+        )
 
     # Post-processing stages
     if text.startswith("[ExtractAudio]") or text.startswith("[VideoConvertor]"):

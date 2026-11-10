@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import subprocess
 import threading
 
@@ -10,7 +11,7 @@ from PySide6.QtCore import QThread, Signal
 from baixar.deps import DepResult
 from baixar.deps.paths import subprocess_creation_flags
 from baixar.downloader.command import build_command
-from baixar.downloader.parser import parse_progress_line
+from baixar.downloader.parser import compute_clip_duration, parse_progress_line
 from baixar.downloader.types import DownloadProgress, DownloadRequest, DownloadResult
 
 
@@ -29,7 +30,7 @@ class DownloadWorker(QThread):
         super().__init__(parent)
         self._request = request
         self._deps = dict(deps)
-        self._proc: subprocess.Popen[str] | None = None
+        self._proc: subprocess.Popen[bytes] | None = None
         self._lock = threading.Lock()
         self._cancelled = False
 
@@ -43,6 +44,34 @@ class DownloadWorker(QThread):
             proc.terminate()
         except OSError:
             pass
+
+    def _iter_output_segments(self, stream) -> list[str]:
+        """Yield CR- or LF-delimited lines immediately from an unbuffered binary pipe."""
+        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        buf = ""
+        while not self._cancelled:
+            chunk = stream.read(512)
+            if not chunk:
+                break
+            buf += decoder.decode(chunk)
+            while True:
+                idx_r = buf.find("\r")
+                idx_n = buf.find("\n")
+                if idx_r == -1 and idx_n == -1:
+                    break
+                if idx_r == -1:
+                    cut = idx_n
+                elif idx_n == -1:
+                    cut = idx_r
+                else:
+                    cut = min(idx_r, idx_n)
+                segment = buf[:cut]
+                buf = buf[cut + 1 :]
+                if segment.strip():
+                    yield segment
+        tail = buf + decoder.decode(b"", final=True)
+        if tail.strip():
+            yield tail
 
     def run(self) -> None:
         try:
@@ -58,6 +87,10 @@ class DownloadWorker(QThread):
             return
 
         argv, env = build_command(self._request, self._deps)
+        clip_duration = compute_clip_duration(
+            self._request.advanced.clip_start,
+            self._request.advanced.clip_end,
+        )
         self.progress_changed.emit(DownloadProgress(percent=0.0, stage="Iniciando download..."))
 
         try:
@@ -65,10 +98,7 @@ class DownloadWorker(QThread):
                 argv,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                bufsize=1,
+                bufsize=0,
                 env=env,
                 creationflags=subprocess_creation_flags(),
             )
@@ -89,16 +119,18 @@ class DownloadWorker(QThread):
         last_error = ""
 
         assert proc.stdout is not None
-        for raw_line in proc.stdout:
+        for raw_line in self._iter_output_segments(proc.stdout):
             if self._cancelled:
                 break
             line = raw_line.strip()
-            if not line:
-                continue
             if "ERROR:" in line:
                 last_error = line.split("ERROR:", 1)[1].strip()
 
-            prog = parse_progress_line(line, current_file=current_file)
+            prog = parse_progress_line(
+                line,
+                current_file=current_file,
+                clip_duration_sec=clip_duration,
+            )
             if prog is not None:
                 if prog.filename:
                     current_file = prog.filename

@@ -131,6 +131,15 @@ class TestProgressParser(unittest.TestCase):
         self.assertEqual(p2.speed, "9.4MiB")
         self.assertEqual(p2.eta, "4s")
 
+    def test_parses_ffmpeg_clip_progress(self) -> None:
+        line = "frame=  342 fps= 68 q=28.0 size=    4352kB time=00:00:30.00 bitrate=2501.2kbits/s speed=2.84x"
+        prog = parse_progress_line(line, clip_duration_sec=60.0)
+        self.assertIsNotNone(prog)
+        assert prog is not None
+        self.assertAlmostEqual(prog.percent or 0.0, 50.0)
+        self.assertIn("4352kB", prog.stage)
+        self.assertEqual(prog.speed, "2.84x")
+
 
 if __name__ == "__main__":
     unittest.main()
