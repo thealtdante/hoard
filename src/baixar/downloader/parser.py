@@ -22,6 +22,28 @@ _DEST_RE = re.compile(
     r"\[(?:download|Merger|ExtractAudio)\]\s+(?:Destination:|Merging formats into)\s+\"?(.+?)\"?$"
 )
 _ALREADY_RE = re.compile(r"\[download\]\s+(.+?)\s+has already been downloaded")
+_ITEM_RE = re.compile(r"\[download\]\s+Downloading item\s+(\d+)\s+of\s+(\d+)")
+_EXTRACT_URL_RE = re.compile(r"^\[[^\]]+\]\s+Extracting URL:")
+
+
+def count_batch_links(path: Path) -> int:
+    """Count non-empty, non-comment lines in a .txt batch link file."""
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return 0
+    return sum(1 for ln in lines if ln.strip() and not ln.strip().startswith("#"))
+
+
+def detect_batch_item(line: str, current_idx: int, total: int) -> tuple[int, int] | None:
+    """Detect item progress in playlists or --batch-file downloads."""
+    text = line.strip()
+    m = _ITEM_RE.search(text)
+    if m:
+        return int(m.group(1)), int(m.group(2))
+    if total > 0 and _EXTRACT_URL_RE.search(text):
+        return min(total, current_idx + 1), total
+    return None
 
 
 def parse_timestamp_sec(raw: str) -> float | None:

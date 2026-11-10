@@ -11,7 +11,12 @@ from PySide6.QtCore import QThread, Signal
 from baixar.deps import DepResult
 from baixar.deps.paths import subprocess_creation_flags
 from baixar.downloader.command import build_command
-from baixar.downloader.parser import compute_clip_duration, parse_progress_line
+from baixar.downloader.parser import (
+    compute_clip_duration,
+    count_batch_links,
+    detect_batch_item,
+    parse_progress_line,
+)
 from baixar.downloader.types import DownloadProgress, DownloadRequest, DownloadResult
 
 
@@ -117,6 +122,8 @@ class DownloadWorker(QThread):
 
         current_file = ""
         last_error = ""
+        batch_total = count_batch_links(self._request.batch_file) if self._request.batch_file else 0
+        batch_idx = 0
 
         assert proc.stdout is not None
         for raw_line in self._iter_output_segments(proc.stdout):
@@ -126,6 +133,18 @@ class DownloadWorker(QThread):
             if "ERROR:" in line:
                 last_error = line.split("ERROR:", 1)[1].strip()
 
+            item_hit = detect_batch_item(line, batch_idx, batch_total)
+            if item_hit is not None:
+                batch_idx, batch_total = item_hit
+                self.progress_changed.emit(
+                    DownloadProgress(
+                        percent=None,
+                        stage=f"[{batch_idx}/{batch_total}] Preparando...",
+                        filename=current_file,
+                    )
+                )
+                continue
+
             prog = parse_progress_line(
                 line,
                 current_file=current_file,
@@ -134,6 +153,14 @@ class DownloadWorker(QThread):
             if prog is not None:
                 if prog.filename:
                     current_file = prog.filename
+                if batch_total > 1 and batch_idx > 0:
+                    prog = DownloadProgress(
+                        percent=prog.percent,
+                        stage=f"[{batch_idx}/{batch_total}] {prog.stage}",
+                        speed=prog.speed,
+                        eta=prog.eta,
+                        filename=prog.filename,
+                    )
                 self.progress_changed.emit(prog)
 
         if self._cancelled:

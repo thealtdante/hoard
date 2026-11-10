@@ -1,17 +1,15 @@
-"""Main Home screen UI (frontend layout only — no download backend wired yet)."""
+"""Main Home screen UI wired to the cross-platform download backend."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl, Signal
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtGui import QDesktopServices, QDragEnterEvent, QDropEvent
 from PySide6.QtWidgets import (
-    QApplication,
     QFrame,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QProgressBar,
     QPushButton,
     QVBoxLayout,
@@ -24,14 +22,15 @@ from baixar.home_ui.advanced_state import AdvancedOptions
 from baixar.home_ui.format_picker import FormatPicker
 from baixar.home_ui.pixel_logo import PixelHoardLogo
 from baixar.home_ui.quality_slider import QualitySlider
+from baixar.home_ui.url_input import UrlInputBar
 from baixar.settings_ui import GearIconButton
 from baixar.theme import ThemePalette, theme_manager
 
 
 class HomeView(QWidget):
-    """Minimal themed download screen: URL input, formats, quality slider, Download."""
+    """Minimal themed download screen: URL/.txt input, formats, quality slider, Download."""
 
-    download_requested = Signal(str, str, str, str)
+    download_requested = Signal(str, str, str, str, object)
     cancel_requested = Signal()
     settings_requested = Signal()
     advanced_requested = Signal()
@@ -41,6 +40,7 @@ class HomeView(QWidget):
         self.advanced_options = advanced_options or AdvancedOptions()
         self._is_downloading = False
         self._last_output_dir: Path | None = None
+        self.setAcceptDrops(True)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -67,28 +67,13 @@ class HomeView(QWidget):
         layout.addWidget(self._logo, 0, Qt.AlignmentFlag.AlignHCenter)
         layout.addSpacing(8)
 
-        # 1. URL input box with inline Paste / Clear action
-        self._input_frame = QFrame(panel)
-        self._input_frame.setObjectName("UrlInputFrame")
-        self._input_frame.setFixedHeight(46)
-        input_row = QHBoxLayout(self._input_frame)
-        input_row.setContentsMargins(14, 0, 8, 0)
-        input_row.setSpacing(8)
-
-        self._url_input = QLineEdit(self._input_frame)
-        self._url_input.setPlaceholderText("Cole o link do vídeo ou áudio...")
-        self._url_input.textChanged.connect(self._on_url_changed)
-        self._url_input.returnPressed.connect(self._on_download_clicked)
-        input_row.addWidget(self._url_input, 1)
-
-        self._paste_btn = QPushButton("Colar", self._input_frame)
-        self._paste_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._paste_btn.setFixedHeight(28)
-        self._paste_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._paste_btn.clicked.connect(self._on_paste_or_clear)
-        input_row.addWidget(self._paste_btn)
-
-        layout.addWidget(self._input_frame)
+        # 1. URL / .txt batch input bar
+        self._url_bar = UrlInputBar(panel)
+        self._url_bar.submitted.connect(self._on_download_clicked)
+        self._url_bar.activated.connect(self._logo.trigger_pulse)
+        self._url_bar.changed.connect(self._on_input_changed)
+        self._url_bar.invalid_batch.connect(self._show_hint)
+        layout.addWidget(self._url_bar)
 
         # 2. Formats + Adaptive Quality Slider card
         self._options_card = QFrame(panel)
@@ -110,10 +95,9 @@ class HomeView(QWidget):
         self._format_picker.selection_changed.connect(
             self._quality_slider.set_mode_and_format
         )
-
         layout.addWidget(self._options_card)
 
-        # 3. Primary Download button
+        # 3. Primary Download / Cancel button
         self._download_btn = QPushButton("Download", panel)
         self._download_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._download_btn.setFixedHeight(44)
@@ -162,7 +146,7 @@ class HomeView(QWidget):
         outer.addStretch(1)
         root.addWidget(content, 1)
 
-        # Slim bottom footer with gear icon on the left
+        # Slim bottom footer with gear on left and Advanced pill on right
         self._footer = QFrame(self)
         self._footer.setObjectName("HomeFooter")
         self._footer.setFixedHeight(38)
@@ -191,22 +175,6 @@ class HomeView(QWidget):
             f" border-top: 1px solid {pal.accent_hover}; border-bottom: 3px solid {pal.accent_pressed};"
             if pal.is_3d
             else " border: none;"
-        )
-        self._input_frame.setStyleSheet(
-            f"QFrame#UrlInputFrame {{ background: {pal.surface}; border: 1px solid {pal.border};"
-            f"{bevel_card} border-radius: 10px; }}"
-            f"QFrame#UrlInputFrame:focus-within {{ border-color: {pal.border_strong}; }}"
-        )
-        self._url_input.setStyleSheet(
-            f"QLineEdit {{ background: transparent; border: none; color: {pal.text};"
-            f"  font-size: 13px; selection-background-color: {pal.border_strong}; }}"
-        )
-        self._paste_btn.setStyleSheet(
-            f"QPushButton {{ background: {pal.surface_alt}; color: {pal.text_muted};"
-            f"  border: 1px solid {pal.border}; border-radius: 7px;"
-            "  padding: 0 10px; font-size: 11px; font-weight: 500; }"
-            f"QPushButton:hover {{ color: {pal.text}; background: {pal.surface_hover};"
-            f"  border-color: {pal.border_strong}; }}"
         )
         self._options_card.setStyleSheet(
             f"QFrame#OptionsCard {{ background: {pal.surface}; border: 1px solid {pal.border};"
@@ -251,21 +219,20 @@ class HomeView(QWidget):
 
     def focus_input(self) -> None:
         self._logo.play_intro()
-        self._url_input.setFocus()
+        self._url_bar.focus_input()
 
     def set_default_quality(self, code: str) -> None:
         self._quality_slider.set_quality_code(code)
 
     def set_downloading(self, active: bool) -> None:
         self._is_downloading = active
-        self._url_input.setEnabled(not active)
-        self._paste_btn.setEnabled(not active)
+        self._url_bar.set_interactive(not active)
         self._format_picker.setEnabled(not active)
         self._quality_slider.setEnabled(not active)
         self._download_btn.setText("Cancelar" if active else "Download")
         if active:
             self._open_dir_btn.hide()
-            self._progress_bar.setRange(0, 0)  # indeterminate until first %
+            self._progress_bar.setRange(0, 0)
             self._progress_bar.show()
             self._hint_label.setText("Iniciando download...")
             self._status_box.show()
@@ -311,27 +278,19 @@ class HomeView(QWidget):
             self._open_dir_btn.hide()
             self._hint_label.setText(f"Erro: {result.error}")
 
+    def _show_hint(self, msg: str) -> None:
+        self._progress_bar.hide()
+        self._open_dir_btn.hide()
+        self._hint_label.setText(msg)
+        self._status_box.show()
+
+    def _on_input_changed(self) -> None:
+        if not self._is_downloading:
+            self._status_box.hide()
+
     def _open_last_dir(self) -> None:
         if self._last_output_dir is not None:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._last_output_dir)))
-
-    def _on_url_changed(self, text: str) -> None:
-        has_text = bool(text.strip())
-        self._paste_btn.setText("Limpar" if has_text else "Colar")
-        if has_text and not self._is_downloading:
-            self._status_box.hide()
-
-    def _on_paste_or_clear(self) -> None:
-        if self._url_input.text().strip():
-            self._url_input.clear()
-            self._url_input.setFocus()
-            return
-        clipboard = QApplication.clipboard()
-        if clipboard is not None:
-            pasted = clipboard.text().strip()
-            if pasted:
-                self._url_input.setText(pasted)
-                self._logo.trigger_pulse()
 
     def _on_download_clicked(self) -> None:
         if self._is_downloading:
@@ -339,17 +298,36 @@ class HomeView(QWidget):
             self.cancel_requested.emit()
             return
 
-        url = self._url_input.text().strip()
-        if not url:
-            self._progress_bar.hide()
-            self._open_dir_btn.hide()
-            self._hint_label.setText("Cole um link acima para iniciar.")
-            self._status_box.show()
-            self._url_input.setFocus()
+        batch_file = self._url_bar.batch_file
+        url = self._url_bar.url_text
+        if batch_file is None and not url:
+            self._show_hint("Cole um link ou carregue um arquivo .txt para iniciar.")
+            self._url_bar.focus_input()
             return
 
         self._logo.trigger_pulse()
         mode = self._format_picker.current_mode
         fmt = self._format_picker.current_format
         quality = self._quality_slider.current_option
-        self.download_requested.emit(url, mode, fmt, quality.code)
+        self.download_requested.emit(url, mode, fmt, quality.code, batch_file)
+
+    def dragEnterEvent(self, event: QDragEnterEvent) -> None:
+        mime = event.mimeData()
+        if not self._is_downloading and mime and mime.hasUrls():
+            for u in mime.urls():
+                if u.isLocalFile() and Path(u.toLocalFile()).suffix.lower() == ".txt":
+                    event.acceptProposedAction()
+                    return
+        super().dragEnterEvent(event)
+
+    def dropEvent(self, event: QDropEvent) -> None:
+        mime = event.mimeData()
+        if not self._is_downloading and mime and mime.hasUrls():
+            for u in mime.urls():
+                if u.isLocalFile():
+                    p = Path(u.toLocalFile())
+                    if p.suffix.lower() == ".txt" and p.is_file():
+                        self._url_bar.load_batch_file(p)
+                        event.acceptProposedAction()
+                        return
+        super().dropEvent(event)

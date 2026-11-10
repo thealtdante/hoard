@@ -96,6 +96,7 @@ class DownloadRequest:
     output_dir: Path
     turbo_enabled: bool = True
     advanced: AdvancedOptions = field(default_factory=AdvancedOptions)
+    batch_file: Path | None = None
 
 
 @dataclass(frozen=True)

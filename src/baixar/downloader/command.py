@@ -175,5 +175,8 @@ def build_command(
         except ValueError:
             argv += adv.extra_args.strip().split()
 
-    argv.append(req.url.strip())
+    if req.batch_file is not None:
+        argv += ["--ignore-errors", "--batch-file", str(req.batch_file)]
+    else:
+        argv.append(req.url.strip())
     return argv, _build_env(deps)

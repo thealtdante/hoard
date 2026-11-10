@@ -1,7 +1,7 @@
 """Cross-platform yt-dlp download engine capability."""
 
 from baixar.downloader.command import build_command
-from baixar.downloader.parser import parse_progress_line
+from baixar.downloader.parser import count_batch_links, parse_progress_line
 from baixar.downloader.types import (
     AdvancedOptions,
     DownloadProgress,
@@ -17,5 +17,6 @@ __all__ = [
     "DownloadResult",
     "DownloadWorker",
     "build_command",
+    "count_batch_links",
     "parse_progress_line",
 ]

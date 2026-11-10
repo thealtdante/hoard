@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+import tempfile
 import unittest
 from pathlib import Path
 
 from baixar.deps import DepResult, DepStatus
-from baixar.downloader import AdvancedOptions, DownloadRequest, build_command, parse_progress_line
+from baixar.downloader import (
+    AdvancedOptions,
+    DownloadRequest,
+    build_command,
+    count_batch_links,
+    parse_progress_line,
+)
 
 
 def _fake_deps(with_aria2: bool = True) -> dict[str, DepResult]:
@@ -113,6 +120,29 @@ class TestCommandBuilder(unittest.TestCase):
         self.assertIn("vcodec:h264,acodec:aac,ext:mp4:m4a", argv)
         self.assertIn("--limit-rate", argv)
         self.assertIn("5M", argv)
+
+    def test_batch_txt_file_command_and_count(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            txt = Path(tmp) / "links.txt"
+            txt.write_text(
+                "# comentario\nhttps://example.com/1\n\nhttps://example.com/2\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(count_batch_links(txt), 2)
+
+            req = DownloadRequest(
+                url="",
+                mode="audio",
+                fmt="MP3",
+                quality="320k",
+                output_dir=Path(tmp),
+                turbo_enabled=False,
+                batch_file=txt,
+            )
+            argv, _ = build_command(req, _fake_deps(with_aria2=False))
+            self.assertIn("--ignore-errors", argv)
+            self.assertIn("--batch-file", argv)
+            self.assertIn(str(txt), argv)
 
 
 class TestProgressParser(unittest.TestCase):

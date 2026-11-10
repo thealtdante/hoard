@@ -93,7 +93,13 @@ def main() -> int:
     home_view.advanced_requested.connect(advanced_modal.open_modal)
     advanced_modal.options_changed.connect(lambda _opts: home_view.sync_advanced_pills())
 
-    def _on_download_requested(url: str, mode: str, fmt: str, quality: str) -> None:
+    def _on_download_requested(
+        url: str,
+        mode: str,
+        fmt: str,
+        quality: str,
+        batch_file: Path | None,
+    ) -> None:
         if active_worker[0] is not None and active_worker[0].isRunning():
             return
 
@@ -105,6 +111,7 @@ def main() -> int:
             output_dir=settings_modal.general_tab.download_dir,
             turbo_enabled=settings_modal.general_tab.turbo_enabled,
             advanced=deepcopy(advanced_options),
+            batch_file=batch_file,
         )
         worker = DownloadWorker(req, deps_state, parent=window)
         active_worker[0] = worker
