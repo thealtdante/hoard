@@ -44,7 +44,7 @@ class FramelessWindow(QWidget):
         self.setMouseTracking(True)
 
         self.setMinimumSize(480, 520)
-        self.resize(620, 685)
+        self.resize(660, 685)
 
         root_layout = QVBoxLayout(self)
         root_layout.setContentsMargins(1, 1, 1, 1)
