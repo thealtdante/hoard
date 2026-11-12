@@ -11,9 +11,10 @@ from baixar.deps import DepResult, DepStatus
 from baixar.deps.paths import find_binary, managed_bin_dir
 from baixar.downloader.types import DownloadRequest
 
-_VIDEO_SUB_CONTAINERS = frozenset({"mp4", "mkv", "webm", "mov"})
+_VIDEO_SUB_CONTAINERS = frozenset({"mp4", "mkv", "mov"})
 _THUMBNAIL_AUDIO_FORMATS = frozenset({"mp3", "m4a", "opus", "flac"})
 _THUMBNAIL_VIDEO_FORMATS = frozenset({"mp4", "mkv"})
+_KNOWN_JS_RUNTIMES = ("deno", "node", "bun", "qjs")
 
 
 def _resolve_yt_dlp_base(deps: dict[str, DepResult]) -> list[str]:
@@ -73,7 +74,11 @@ def _format_selector(req: DownloadRequest) -> list[str]:
     else:
         fmt_expr = "bv*+ba/best"
 
-    args = ["-f", fmt_expr, "--merge-output-format", fmt]
+    if fmt == "mov":
+        args = ["-f", fmt_expr, "--merge-output-format", "mp4", "--remux-video", "mov"]
+    else:
+        args = ["-f", fmt_expr, "--merge-output-format", fmt]
+
     preset = req.advanced.codec_preset
     if preset == "compat":
         args += ["-S", "vcodec:h264,acodec:aac,ext:mp4:m4a"]
@@ -95,6 +100,16 @@ def _is_available(deps: dict[str, DepResult], key: str) -> bool:
     return hit is not None and hit.status == DepStatus.OK
 
 
+def _resolve_js_runtime_arg(deps: dict[str, DepResult]) -> list[str]:
+    hit = deps.get("js_runtime")
+    if hit and hit.status == DepStatus.OK and hit.path is not None:
+        stem = hit.path.stem.lower()
+        for name in _KNOWN_JS_RUNTIMES:
+            if stem == name or stem.startswith(name):
+                return ["--js-runtimes", f"{name}:{hit.path}"]
+    return []
+
+
 def build_command(
     req: DownloadRequest,
     deps: dict[str, DepResult],
@@ -105,6 +120,7 @@ def build_command(
         "--newline",
         "--progress",
         "--no-color",
+        "--windows-filenames",
         "--concurrent-fragments",
         "8",
         "-P",
@@ -113,10 +129,11 @@ def build_command(
         "%(title).120B [%(id)s].%(ext)s",
     ]
 
-    # Point yt-dlp explicitly to detected ffmpeg directory when available
+    # Point yt-dlp explicitly to detected ffmpeg and JS runtime when available
     ffmpeg_dep = deps.get("ffmpeg")
     if ffmpeg_dep and ffmpeg_dep.path is not None:
         argv += ["--ffmpeg-location", str(ffmpeg_dep.path.parent)]
+    argv += _resolve_js_runtime_arg(deps)
 
     argv += _format_selector(req)
 

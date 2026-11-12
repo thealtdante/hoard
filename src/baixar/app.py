@@ -130,6 +130,17 @@ def main() -> int:
         if worker is not None and worker.isRunning():
             worker.cancel()
 
+    def _cleanup_on_quit() -> None:
+        worker = active_worker[0]
+        if worker is not None and worker.isRunning():
+            worker.cancel()
+            worker.wait(1500)
+        if boot_worker.isRunning():
+            boot_worker.requestInterruption()
+            boot_worker.wait(1000)
+
+    app.aboutToQuit.connect(_cleanup_on_quit)
+
     home_view.download_requested.connect(_on_download_requested)
     home_view.cancel_requested.connect(_on_cancel_requested)
 

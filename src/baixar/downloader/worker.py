@@ -195,6 +195,18 @@ class DownloadWorker(QThread):
                     filename=current_file,
                 )
             )
+        elif self._request.batch_file is not None and current_file:
+            # Batch with --ignore-errors can exit non-zero when one link fails while others succeeded
+            self.progress_changed.emit(
+                DownloadProgress(percent=100.0, stage="Lote concluído com avisos", filename=current_file)
+            )
+            self.completed.emit(
+                DownloadResult(
+                    success=True,
+                    output_dir=self._request.output_dir,
+                    filename=f"Lote finalizado (alguns links falharam)",
+                )
+            )
         else:
             err = last_error or f"yt-dlp encerrou com código {code}."
             self.completed.emit(

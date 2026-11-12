@@ -21,6 +21,7 @@ def _fake_deps(with_aria2: bool = True) -> dict[str, DepResult]:
         "yt-dlp": DepResult("yt-dlp", "yt-dlp", DepStatus.OK, True, "2026.1", "sistema", Path("yt-dlp")),
         "ffmpeg": DepResult("ffmpeg", "ffmpeg", DepStatus.OK, True, "7.0", "sistema", Path("ffmpeg")),
         "ffprobe": DepResult("ffprobe", "ffprobe", DepStatus.OK, True, "7.0", "sistema", Path("ffprobe")),
+        "js_runtime": DepResult("js_runtime", "JS Runtime", DepStatus.OK, False, "node 22.0", "sistema", Path("/usr/bin/node")),
     }
     if with_aria2:
         deps["aria2"] = DepResult("aria2", "aria2", DepStatus.OK, False, "1.37", "sistema", Path("aria2c"))
@@ -43,6 +44,9 @@ class TestCommandBuilder(unittest.TestCase):
         self.assertIn("mp4", argv)
         self.assertIn("http,https:aria2c", argv)
         self.assertIn("--no-playlist", argv)
+        self.assertIn("--windows-filenames", argv)
+        self.assertIn("--js-runtimes", argv)
+        self.assertIn("node:/usr/bin/node", argv)
 
     def test_clip_disables_aria2_automatically(self) -> None:
         adv = AdvancedOptions(clip_start="00:15", clip_end="01:30")
@@ -157,6 +161,33 @@ class TestCommandBuilder(unittest.TestCase):
             self.assertIn("--ignore-errors", argv)
             self.assertIn("--batch-file", argv)
             self.assertIn(str(txt), argv)
+
+    def test_mov_remux_and_webm_skips_embed_subs(self) -> None:
+        mov_req = DownloadRequest(
+            url="https://example.com/v",
+            mode="video",
+            fmt="MOV",
+            quality="1080p",
+            output_dir=Path("Downloads"),
+            turbo_enabled=False,
+        )
+        mov_argv, _ = build_command(mov_req, _fake_deps(with_aria2=False))
+        self.assertIn("--remux-video", mov_argv)
+        self.assertIn("mov", mov_argv)
+        self.assertNotIn("--embed-thumbnail", mov_argv)
+
+        webm_req = DownloadRequest(
+            url="https://example.com/v",
+            mode="video",
+            fmt="WEBM",
+            quality="1080p",
+            output_dir=Path("Downloads"),
+            turbo_enabled=False,
+            advanced=AdvancedOptions(subtitles=True, embed_subtitles=True),
+        )
+        webm_argv, _ = build_command(webm_req, _fake_deps(with_aria2=False))
+        self.assertIn("--write-subs", webm_argv)
+        self.assertNotIn("--embed-subs", webm_argv)
 
 
 class TestProgressParser(unittest.TestCase):
