@@ -1,11 +1,19 @@
-"""URL input bar with Paste/Clear, .txt batch file picker, and Drag & Drop."""
+"""URL input bar with smooth edge fade, Paste/Clear, .txt picker, and Drag & Drop."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QDragEnterEvent, QDragLeaveEvent, QDropEvent
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import (
+    QColor,
+    QDragEnterEvent,
+    QDragLeaveEvent,
+    QDropEvent,
+    QLinearGradient,
+    QPainter,
+    QPaintEvent,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -18,6 +26,44 @@ from PySide6.QtWidgets import (
 
 from baixar.downloader import count_batch_links
 from baixar.theme import ThemePalette, theme_manager
+
+
+class _FadingLineEdit(QLineEdit):
+    """QLineEdit that softly fades overflowing text edges instead of hard-clipping."""
+
+    FADE_WIDTH = 22.0
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        super().paintEvent(event)
+        text = self.text()
+        if not text:
+            return
+
+        text_w = self.fontMetrics().horizontalAdvance(text)
+        w = float(self.width())
+        h = float(self.height())
+        if text_w <= w - 4.0:
+            return
+
+        surface = QColor(theme_manager.current.surface)
+        clear = QColor(surface.red(), surface.green(), surface.blue(), 0)
+        fade = min(self.FADE_WIDTH, w * 0.25)
+
+        painter = QPainter(self)
+        painter.setPen(Qt.PenStyle.NoPen)
+
+        # Left fade when cursor/scroll moved away from start
+        if self.cursorPosition() > 0:
+            left_grad = QLinearGradient(0.0, 0.0, fade, 0.0)
+            left_grad.setColorAt(0.0, surface)
+            left_grad.setColorAt(1.0, clear)
+            painter.fillRect(QRectF(0.0, 0.0, fade, h), left_grad)
+
+        # Right fade whenever text overflows
+        right_grad = QLinearGradient(w - fade, 0.0, w, 0.0)
+        right_grad.setColorAt(0.0, clear)
+        right_grad.setColorAt(1.0, surface)
+        painter.fillRect(QRectF(w - fade, 0.0, fade, h), right_grad)
 
 
 class UrlInputBar(QFrame):
@@ -42,7 +88,7 @@ class UrlInputBar(QFrame):
         row.setContentsMargins(14, 0, 8, 0)
         row.setSpacing(6)
 
-        self._input = QLineEdit(self)
+        self._input = _FadingLineEdit(self)
         self._input.setPlaceholderText("Cole um link ou arraste um .txt...")
         self._input.textChanged.connect(self._on_text_changed)
         self._input.returnPressed.connect(self.submitted.emit)
@@ -98,7 +144,9 @@ class UrlInputBar(QFrame):
         word = "link" if count == 1 else "links"
         self._input.setReadOnly(True)
         self._input.setText(f"{path.name}  ·  {count} {word}")
+        self._input.setCursorPosition(0)
         self._input.setToolTip(str(path))
+        self._txt_btn.hide()
         self._paste_btn.setText("Limpar")
         self.activated.emit()
         self.changed.emit()
@@ -110,6 +158,7 @@ class UrlInputBar(QFrame):
         self._input.setReadOnly(False)
         self._input.setToolTip("")
         self._input.clear()
+        self._txt_btn.show()
         self._paste_btn.setText("Colar")
         self._input.setFocus()
         self.changed.emit()
@@ -135,10 +184,13 @@ class UrlInputBar(QFrame):
         )
         self._txt_btn.setStyleSheet(btn_style)
         self._paste_btn.setStyleSheet(btn_style)
+        self._input.update()
 
     def _on_text_changed(self, text: str) -> None:
         if self._batch_file is None:
-            self._paste_btn.setText("Limpar" if text.strip() else "Colar")
+            has_text = bool(text.strip())
+            self._paste_btn.setText("Limpar" if has_text else "Colar")
+            self._txt_btn.setVisible(not has_text)
             self.changed.emit()
 
     def _on_paste_or_clear(self) -> None:
@@ -154,6 +206,7 @@ class UrlInputBar(QFrame):
                     self.load_batch_file(maybe_path)
                 else:
                     self._input.setText(pasted)
+                    self._input.setCursorPosition(0)
                     self.activated.emit()
 
     def _pick_txt_file(self) -> None:
