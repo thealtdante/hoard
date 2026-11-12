@@ -58,7 +58,21 @@ class TestCommandBuilder(unittest.TestCase):
         argv, _env = build_command(req, _fake_deps(with_aria2=True))
         self.assertIn("--download-sections", argv)
         self.assertIn("*00:15-01:30", argv)
+        self.assertIn("--force-keyframes-at-cuts", argv)
         self.assertNotIn("http,https:aria2c", argv)
+
+        fast_req = DownloadRequest(
+            url="https://example.com/v",
+            mode="video",
+            fmt="MKV",
+            quality="best",
+            output_dir=Path("Downloads"),
+            turbo_enabled=True,
+            advanced=AdvancedOptions(clip_start="00:15", clip_end="01:30", clip_precise=False),
+        )
+        fast_argv, _ = build_command(fast_req, _fake_deps(with_aria2=True))
+        self.assertIn("--download-sections", fast_argv)
+        self.assertNotIn("--force-keyframes-at-cuts", fast_argv)
 
     def test_audio_mp3_and_lossless_wav(self) -> None:
         req_mp3 = DownloadRequest(

@@ -40,28 +40,6 @@ _CODEC_PRESETS: tuple[tuple[str, str], ...] = (
     ("compact", "Compacto (AV1 / VP9 — menor tamanho)"),
 )
 
-_INPUT_STYLE = (
-    "QLineEdit {"
-    "  background: #0F0F0F; color: #E8E8E8; border: 1px solid #222222;"
-    "  border-radius: 7px; padding: 0 10px; font-size: 12px;"
-    "}"
-    "QLineEdit:focus { border-color: #3E3E3E; }"
-    "QLineEdit:disabled { color: #4A4A4A; background: #0A0A0A; border-color: #161616; }"
-)
-
-_COMBO_STYLE = (
-    "QComboBox {"
-    "  background: #0F0F0F; color: #E5E5E5; border: 1px solid #222222;"
-    "  border-radius: 7px; padding: 0 10px; font-size: 12px;"
-    "}"
-    "QComboBox:hover { border-color: #363636; }"
-    "QComboBox::drop-down { border: none; width: 22px; }"
-    "QComboBox QAbstractItemView {"
-    "  background: #111111; color: #E5E5E5; border: 1px solid #262626;"
-    "  selection-background-color: #242424; selection-color: #FFFFFF; outline: none;"
-    "}"
-)
-
 
 class AdvancedForm(QWidget):
     """Scrollable body containing all 6 human-friendly yt-dlp option groups."""
@@ -145,7 +123,6 @@ class AdvancedForm(QWidget):
         self._form.addWidget(self._section_label("ACESSO (COOKIES DO NAVEGADOR)"))
         self._cookies_combo = QComboBox(self)
         self._cookies_combo.setFixedHeight(32)
-        self._cookies_combo.setStyleSheet(_COMBO_STYLE)
         for code, text in _COOKIES_OPTIONS:
             self._cookies_combo.addItem(text, code)
         self._cookies_combo.currentIndexChanged.connect(self._toggle_cookie_file_row)
@@ -159,7 +136,6 @@ class AdvancedForm(QWidget):
         self._cookie_file_edit.setReadOnly(True)
         self._cookie_file_edit.setPlaceholderText("Selecionar arquivo cookies.txt...")
         self._cookie_file_edit.setFixedHeight(32)
-        self._cookie_file_edit.setStyleSheet(_INPUT_STYLE)
         file_layout.addWidget(self._cookie_file_edit, 1)
 
         pick_btn = FolderIconButton(self._cookie_file_row)
@@ -175,7 +151,6 @@ class AdvancedForm(QWidget):
         self._clip_start = QLineEdit(self)
         self._clip_start.setPlaceholderText("Início  (ex.: 00:15)")
         self._clip_start.setFixedHeight(32)
-        self._clip_start.setStyleSheet(_INPUT_STYLE)
         row.addWidget(self._clip_start, 1)
 
         arrow = QLabel("→", self)
@@ -185,9 +160,15 @@ class AdvancedForm(QWidget):
         self._clip_end = QLineEdit(self)
         self._clip_end.setPlaceholderText("Fim  (ex.: 01:40)")
         self._clip_end.setFixedHeight(32)
-        self._clip_end.setStyleSheet(_INPUT_STYLE)
         row.addWidget(self._clip_end, 1)
         self._form.addLayout(row)
+
+        precise_row = QHBoxLayout()
+        precise_row.addWidget(self._row_label("Corte preciso (reencoda no segundo exato)"))
+        precise_row.addStretch(1)
+        self._clip_precise_toggle = ToggleSwitch(checked=True, parent=self)
+        precise_row.addWidget(self._clip_precise_toggle)
+        self._form.addLayout(precise_row)
 
     def _build_extras_section(self) -> None:
         self._form.addWidget(self._section_label("LEGENDAS & EXTRAS"))
@@ -197,7 +178,6 @@ class AdvancedForm(QWidget):
         sub_row.addStretch(1)
         self._sub_lang_combo = QComboBox(self)
         self._sub_lang_combo.setFixedHeight(28)
-        self._sub_lang_combo.setStyleSheet(_COMBO_STYLE)
         for code, text in _SUB_LANGS:
             self._sub_lang_combo.addItem(text, code)
         sub_row.addWidget(self._sub_lang_combo)
@@ -226,7 +206,6 @@ class AdvancedForm(QWidget):
         row.setSpacing(8)
         self._playlist_combo = QComboBox(self)
         self._playlist_combo.setFixedHeight(32)
-        self._playlist_combo.setStyleSheet(_COMBO_STYLE)
         self._playlist_combo.addItem("Apenas este vídeo", "single")
         self._playlist_combo.addItem("Playlist inteira", "all")
         self._playlist_combo.currentIndexChanged.connect(self._toggle_playlist_items)
@@ -235,7 +214,6 @@ class AdvancedForm(QWidget):
         self._playlist_items = QLineEdit(self)
         self._playlist_items.setPlaceholderText("Itens (ex.: 1-5, 8)")
         self._playlist_items.setFixedHeight(32)
-        self._playlist_items.setStyleSheet(_INPUT_STYLE)
         row.addWidget(self._playlist_items, 1)
         self._form.addLayout(row)
 
@@ -243,7 +221,6 @@ class AdvancedForm(QWidget):
         self._form.addWidget(self._section_label("COMPATIBILIDADE / CODEC"))
         self._codec_combo = QComboBox(self)
         self._codec_combo.setFixedHeight(32)
-        self._codec_combo.setStyleSheet(_COMBO_STYLE)
         for code, text in _CODEC_PRESETS:
             self._codec_combo.addItem(text, code)
         self._form.addWidget(self._codec_combo)
@@ -253,7 +230,6 @@ class AdvancedForm(QWidget):
         self._extra_args = QLineEdit(self)
         self._extra_args.setPlaceholderText("ex.: --limit-rate 5M --proxy http://127.0.0.1:8080")
         self._extra_args.setFixedHeight(32)
-        self._extra_args.setStyleSheet(_INPUT_STYLE)
         self._form.addWidget(self._extra_args)
 
     def _toggle_cookie_file_row(self) -> None:
@@ -280,6 +256,7 @@ class AdvancedForm(QWidget):
         self._toggle_cookie_file_row()
         self._clip_start.setText(opts.clip_start)
         self._clip_end.setText(opts.clip_end)
+        self._clip_precise_toggle.setChecked(opts.clip_precise)
         self._sub_toggle.setChecked(opts.subtitles)
         self._set_combo(self._sub_lang_combo, opts.subtitles_lang)
         self._sub_lang_combo.setEnabled(opts.subtitles)
@@ -296,6 +273,7 @@ class AdvancedForm(QWidget):
         opts.cookies_file = self._cookie_file_edit.text().strip()
         opts.clip_start = self._clip_start.text().strip()
         opts.clip_end = self._clip_end.text().strip()
+        opts.clip_precise = self._clip_precise_toggle.isChecked()
         opts.subtitles = self._sub_toggle.isChecked()
         opts.subtitles_lang = str(self._sub_lang_combo.currentData())
         opts.embed_metadata = self._meta_toggle.isChecked()

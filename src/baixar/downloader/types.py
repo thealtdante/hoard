@@ -14,6 +14,7 @@ class AdvancedOptions:
     cookies_file: str = ""
     clip_start: str = ""
     clip_end: str = ""
+    clip_precise: bool = True
     subtitles: bool = False
     subtitles_lang: str = "pt"  # pt, en, auto
     embed_subtitles: bool = True
@@ -72,6 +73,7 @@ class AdvancedOptions:
         elif key == "clip":
             self.clip_start = ""
             self.clip_end = ""
+            self.clip_precise = True
         elif key == "subtitles":
             self.subtitles = False
         elif key == "metadata":

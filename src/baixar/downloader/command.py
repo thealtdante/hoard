@@ -13,6 +13,7 @@ from baixar.downloader.types import DownloadRequest
 
 _VIDEO_SUB_CONTAINERS = frozenset({"mp4", "mkv", "webm", "mov"})
 _THUMBNAIL_AUDIO_FORMATS = frozenset({"mp3", "m4a", "opus", "flac"})
+_THUMBNAIL_VIDEO_FORMATS = frozenset({"mp4", "mkv"})
 
 
 def _resolve_yt_dlp_base(deps: dict[str, DepResult]) -> list[str]:
@@ -78,6 +79,10 @@ def _format_selector(req: DownloadRequest) -> list[str]:
         args += ["-S", "vcodec:h264,acodec:aac,ext:mp4:m4a"]
     elif preset == "compact":
         args += ["-S", "vcodec:av01,vcodec:vp9,acodec:opus"]
+    elif fmt in ("mp4", "mov"):
+        args += ["-S", "ext:mp4:m4a"]
+    elif fmt == "webm":
+        args += ["-S", "ext:webm"]
     return args
 
 
@@ -105,7 +110,7 @@ def build_command(
         "-P",
         str(req.output_dir),
         "-o",
-        "%(title)s [%(id)s].%(ext)s",
+        "%(title).120B [%(id)s].%(ext)s",
     ]
 
     # Point yt-dlp explicitly to detected ffmpeg directory when available
@@ -127,7 +132,9 @@ def build_command(
     if _has_clip(req):
         start = adv.clip_start.strip() or "0"
         end = adv.clip_end.strip() or "inf"
-        argv += ["--download-sections", f"*{start}-{end}", "--force-keyframes-at-cuts"]
+        argv += ["--download-sections", f"*{start}-{end}"]
+        if adv.clip_precise:
+            argv.append("--force-keyframes-at-cuts")
 
     # Subtitles
     if adv.subtitles:
@@ -140,12 +147,17 @@ def build_command(
         if adv.embed_subtitles and req.mode == "video" and req.fmt.lower() in _VIDEO_SUB_CONTAINERS:
             argv += ["--embed-subs"]
 
-    # Metadata & Cover thumbnail
+    # Metadata & Cover thumbnail (convert webp -> jpg; skip unsupported containers)
     if adv.embed_metadata:
         argv += ["--embed-metadata"]
         fmt_low = req.fmt.lower()
-        if req.mode == "video" or fmt_low in _THUMBNAIL_AUDIO_FORMATS:
-            argv += ["--embed-thumbnail"]
+        supports_thumb = (
+            fmt_low in _THUMBNAIL_AUDIO_FORMATS
+            if req.mode == "audio"
+            else fmt_low in _THUMBNAIL_VIDEO_FORMATS
+        )
+        if supports_thumb:
+            argv += ["--embed-thumbnail", "--convert-thumbnails", "jpg"]
 
     # SponsorBlock
     if adv.sponsorblock:
