@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from baixar.deps import DepResult
 from baixar.home_ui.advanced_form import AdvancedForm
 from baixar.home_ui.advanced_state import AdvancedOptions
 from baixar.settings_ui import CloseIconButton
@@ -141,8 +142,9 @@ class AdvancedModal(QWidget):
         card_h = min(max_h, max(400, min(680, int(rect.height() * 0.84))))
         self._card.setFixedSize(card_w, card_h)
 
-    def open_modal(self) -> None:
+    def open_modal(self, url: str = "", deps: dict[str, DepResult] | None = None) -> None:
         self._form.load_options(self._options)
+        self._form.set_probe_context(url, deps or {})
         self._sync_size()
         self.raise_()
         self.show()

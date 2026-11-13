@@ -221,6 +221,10 @@ class HomeView(QWidget):
         self._logo.play_intro()
         self._url_bar.focus_input()
 
+    @property
+    def current_url(self) -> str:
+        return self._url_bar.url_text
+
     def set_default_quality(self, code: str) -> None:
         self._quality_slider.set_quality_code(code)
 

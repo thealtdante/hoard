@@ -90,7 +90,9 @@ def main() -> int:
     settings_modal.general_tab.turbo_changed.connect(_on_turbo_changed)
 
     advanced_modal = AdvancedModal(host=window.body, options=advanced_options)
-    home_view.advanced_requested.connect(advanced_modal.open_modal)
+    home_view.advanced_requested.connect(
+        lambda: advanced_modal.open_modal(home_view.current_url, deps_state)
+    )
     advanced_modal.options_changed.connect(lambda _opts: home_view.sync_advanced_pills())
 
     def _on_download_requested(

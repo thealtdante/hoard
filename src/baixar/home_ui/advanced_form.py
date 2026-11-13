@@ -13,7 +13,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from baixar.deps import DepResult
 from baixar.home_ui.advanced_state import AdvancedOptions
+from baixar.home_ui.clip_picker import ClipPicker
 from baixar.settings_ui import FolderIconButton, ToggleSwitch
 from baixar.theme import ThemePalette, theme_manager
 
@@ -98,7 +100,7 @@ class AdvancedForm(QWidget):
             )
         for div in self._dividers:
             div.setStyleSheet(f"background: {pal.divider}; border: none;")
-        for edit in (self._cookie_file_edit, self._clip_start, self._clip_end, self._playlist_items, self._extra_args):
+        for edit in (self._cookie_file_edit, self._playlist_items, self._extra_args):
             edit.setStyleSheet(input_style)
         for combo in (self._cookies_combo, self._sub_lang_combo, self._playlist_combo, self._codec_combo):
             combo.setStyleSheet(combo_style)
@@ -145,30 +147,16 @@ class AdvancedForm(QWidget):
         self._form.addWidget(self._cookie_file_row)
 
     def _build_clip_section(self) -> None:
-        self._form.addWidget(self._section_label("RECORTE (CLIP)"))
-        row = QHBoxLayout()
-        row.setSpacing(8)
-        self._clip_start = QLineEdit(self)
-        self._clip_start.setPlaceholderText("Início  (ex.: 00:15)")
-        self._clip_start.setFixedHeight(32)
-        row.addWidget(self._clip_start, 1)
+        self._clip_picker = ClipPicker(self)
+        self._form.addWidget(self._clip_picker)
 
-        arrow = QLabel("→", self)
-        arrow.setStyleSheet("color: #5C5C5C; font-size: 12px; background: transparent;")
-        row.addWidget(arrow)
-
-        self._clip_end = QLineEdit(self)
-        self._clip_end.setPlaceholderText("Fim  (ex.: 01:40)")
-        self._clip_end.setFixedHeight(32)
-        row.addWidget(self._clip_end, 1)
-        self._form.addLayout(row)
-
-        precise_row = QHBoxLayout()
-        precise_row.addWidget(self._row_label("Corte preciso (reencoda no segundo exato)"))
-        precise_row.addStretch(1)
-        self._clip_precise_toggle = ToggleSwitch(checked=True, parent=self)
-        precise_row.addWidget(self._clip_precise_toggle)
-        self._form.addLayout(precise_row)
+    def set_probe_context(self, url: str, deps: dict[str, DepResult]) -> None:
+        self._clip_picker.set_probe_context(
+            url,
+            deps,
+            cookies_source=str(self._cookies_combo.currentData()),
+            cookies_file=self._cookie_file_edit.text().strip(),
+        )
 
     def _build_extras_section(self) -> None:
         self._form.addWidget(self._section_label("LEGENDAS & EXTRAS"))
@@ -254,9 +242,7 @@ class AdvancedForm(QWidget):
         self._set_combo(self._cookies_combo, opts.cookies_source)
         self._cookie_file_edit.setText(opts.cookies_file)
         self._toggle_cookie_file_row()
-        self._clip_start.setText(opts.clip_start)
-        self._clip_end.setText(opts.clip_end)
-        self._clip_precise_toggle.setChecked(opts.clip_precise)
+        self._clip_picker.set_values(opts.clip_start, opts.clip_end, opts.clip_precise)
         self._sub_toggle.setChecked(opts.subtitles)
         self._set_combo(self._sub_lang_combo, opts.subtitles_lang)
         self._sub_lang_combo.setEnabled(opts.subtitles)
@@ -271,9 +257,9 @@ class AdvancedForm(QWidget):
     def save_options(self, opts: AdvancedOptions) -> None:
         opts.cookies_source = str(self._cookies_combo.currentData())
         opts.cookies_file = self._cookie_file_edit.text().strip()
-        opts.clip_start = self._clip_start.text().strip()
-        opts.clip_end = self._clip_end.text().strip()
-        opts.clip_precise = self._clip_precise_toggle.isChecked()
+        opts.clip_start = self._clip_picker.clip_start
+        opts.clip_end = self._clip_picker.clip_end
+        opts.clip_precise = self._clip_picker.clip_precise
         opts.subtitles = self._sub_toggle.isChecked()
         opts.subtitles_lang = str(self._sub_lang_combo.currentData())
         opts.embed_metadata = self._meta_toggle.isChecked()
