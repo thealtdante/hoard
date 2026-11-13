@@ -64,6 +64,8 @@ class TestCommandBuilder(unittest.TestCase):
         self.assertIn("*00:15-01:30", argv)
         self.assertIn("--force-keyframes-at-cuts", argv)
         self.assertNotIn("http,https:aria2c", argv)
+        self.assertNotIn("--embed-metadata", argv)
+        self.assertNotIn("--embed-thumbnail", argv)
 
         fast_req = DownloadRequest(
             url="https://example.com/v",

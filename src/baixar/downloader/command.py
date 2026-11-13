@@ -164,8 +164,9 @@ def build_command(
         if adv.embed_subtitles and req.mode == "video" and req.fmt.lower() in _VIDEO_SUB_CONTAINERS:
             argv += ["--embed-subs"]
 
-    # Metadata & Cover thumbnail (convert webp -> jpg; skip unsupported containers)
-    if adv.embed_metadata:
+    # Metadata & Cover thumbnail (skip during --download-sections clips to avoid
+    # ffmpeg postprocessing failures on clipped streams/chapters)
+    if adv.embed_metadata and not _has_clip(req):
         argv += ["--embed-metadata"]
         fmt_low = req.fmt.lower()
         supports_thumb = (
