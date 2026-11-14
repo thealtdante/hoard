@@ -100,6 +100,17 @@ def _is_available(deps: dict[str, DepResult], key: str) -> bool:
     return hit is not None and hit.status == DepStatus.OK
 
 
+def _build_output_template(req: DownloadRequest) -> str:
+    """Build a collision-free, cross-platform output template per quality and clip."""
+    parts = [req.quality]
+    if _has_clip(req):
+        s = (req.advanced.clip_start.strip() or "0").replace(":", "-")
+        e = (req.advanced.clip_end.strip() or "fim").replace(":", "-")
+        parts.append(f"{s}_{e}")
+    suffix = " ".join(p for p in parts if p)
+    return f"%(title).100B [%(id)s {suffix}].%(ext)s"
+
+
 def _resolve_js_runtime_arg(deps: dict[str, DepResult]) -> list[str]:
     hit = deps.get("js_runtime")
     if hit and hit.status == DepStatus.OK and hit.path is not None:
@@ -126,7 +137,7 @@ def build_command(
         "-P",
         str(req.output_dir),
         "-o",
-        "%(title).120B [%(id)s].%(ext)s",
+        _build_output_template(req),
     ]
 
     # Point yt-dlp explicitly to detected ffmpeg and JS runtime when available
@@ -208,5 +219,5 @@ def build_command(
     if req.batch_file is not None:
         argv += ["--ignore-errors", "--batch-file", str(req.batch_file)]
     else:
-        argv.append(req.url.strip())
+        argv += ["--force-overwrites", req.url.strip()]
     return argv, _build_env(deps)

@@ -45,6 +45,8 @@ class TestCommandBuilder(unittest.TestCase):
         self.assertIn("http,https:aria2c", argv)
         self.assertIn("--no-playlist", argv)
         self.assertIn("--windows-filenames", argv)
+        self.assertIn("--force-overwrites", argv)
+        self.assertIn("%(title).100B [%(id)s 1080p].%(ext)s", argv)
         self.assertIn("--js-runtimes", argv)
         self.assertIn("node:/usr/bin/node", argv)
 
@@ -62,6 +64,7 @@ class TestCommandBuilder(unittest.TestCase):
         argv, _env = build_command(req, _fake_deps(with_aria2=True))
         self.assertIn("--download-sections", argv)
         self.assertIn("*00:15-01:30", argv)
+        self.assertIn("%(title).100B [%(id)s best 00-15_01-30].%(ext)s", argv)
         self.assertIn("--force-keyframes-at-cuts", argv)
         self.assertNotIn("http,https:aria2c", argv)
         self.assertNotIn("--embed-metadata", argv)
