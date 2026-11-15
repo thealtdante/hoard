@@ -113,7 +113,8 @@ class PixelHoardLogo(QWidget):
         self._extrude_mid = QColor(theme_manager.current.logo_mid_3d)
         self._extrude_deep = QColor(theme_manager.current.logo_deep_3d)
         self._dim_face = QColor(theme_manager.current.logo_dim)
-        self._highlight = QColor(theme_manager.current.logo_top)
+        self._highlight = QColor("#6B6B6B" if theme_manager.current.is_light else theme_manager.current.logo_top)
+        self._progress_fill = QColor(theme_manager.current.logo_top)
         theme_manager.theme_changed.connect(self.apply_theme)
 
     def apply_theme(self, pal: ThemePalette) -> None:
@@ -121,7 +122,8 @@ class PixelHoardLogo(QWidget):
         self._extrude_mid = QColor(pal.logo_mid_3d)
         self._extrude_deep = QColor(pal.logo_deep_3d)
         self._dim_face = QColor(pal.logo_dim)
-        self._highlight = QColor(pal.accent if pal.is_3d else pal.logo_top)
+        self._progress_fill = QColor(pal.accent if pal.is_3d else pal.logo_top)
+        self._highlight = QColor("#6B6B6B" if pal.is_light else (pal.accent if pal.is_3d else pal.logo_top))
         self.update()
 
     @classmethod
@@ -230,7 +232,7 @@ class PixelHoardLogo(QWidget):
                     continue
 
                 if progress_col is not None:
-                    color = self._highlight if c <= progress_col else self._dim_face
+                    color = self._progress_fill if c <= progress_col else self._dim_face
                 else:
                     diag = c + r * 0.7
                     dist = abs(diag - self._shimmer_pos)
