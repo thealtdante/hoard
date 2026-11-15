@@ -7,7 +7,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QApplication, QStackedWidget
+from PySide6.QtWidgets import QApplication, QStackedWidget, QSystemTrayIcon
 
 from baixar.config import load_config, save_config
 from baixar.deps import DepResult, DepStatus, QuickCheckWorker
@@ -16,7 +16,7 @@ from baixar.home_ui import AdvancedModal, AdvancedOptions, HomeView
 from baixar.settings_ui import SettingsModal
 from baixar.setup_ui import SetupView, SplashView
 from baixar.theme import ThemePalette, theme_manager
-from baixar.window import FramelessWindow
+from baixar.window import FramelessWindow, HoardTrayIcon, SingleInstanceBridge
 
 
 def _center_on_screen(window: FramelessWindow) -> None:
@@ -30,9 +30,18 @@ def _center_on_screen(window: FramelessWindow) -> None:
 
 
 def main() -> int:
+    args = set(sys.argv[1:])
+    toggle_mode = "--toggle" in args
+    start_minimized = "--minimized" in args
+
     app = QApplication(sys.argv)
     app.setApplicationName("Hoard")
     app.setOrganizationName("Hoard")
+
+    bridge = SingleInstanceBridge()
+    if bridge.try_send_to_existing("toggle" if toggle_mode else "show"):
+        return 0
+    bridge.start_listening()
 
     cfg = load_config()
     theme_manager.set_theme(cfg.theme)
@@ -141,7 +150,42 @@ def main() -> int:
             boot_worker.requestInterruption()
             boot_worker.wait(1000)
 
+    def _show_window() -> None:
+        if window.isMinimized():
+            window.showNormal()
+        else:
+            window.show()
+        window.raise_()
+        window.activateWindow()
+        if stack.currentWidget() is home_view:
+            home_view.focus_input()
+
+    def _toggle_window() -> None:
+        if window.isVisible() and not window.isMinimized() and window.isActiveWindow():
+            window.hide()
+        else:
+            _show_window()
+
+    def _on_ipc_command(cmd: str) -> None:
+        if cmd == "toggle":
+            _toggle_window()
+        else:
+            _show_window()
+
+    def _quit_app() -> None:
+        window.set_hide_to_tray(False)
+        app.quit()
+
+    bridge.command_received.connect(_on_ipc_command)
+    window.quit_requested.connect(_quit_app)
     app.aboutToQuit.connect(_cleanup_on_quit)
+
+    if QSystemTrayIcon.isSystemTrayAvailable():
+        tray = HoardTrayIcon(window)
+        tray.toggle_requested.connect(_toggle_window)
+        tray.quit_requested.connect(_quit_app)
+        tray.show()
+        window.set_hide_to_tray(True)
 
     home_view.download_requested.connect(_on_download_requested)
     home_view.cancel_requested.connect(_on_cancel_requested)
@@ -152,7 +196,8 @@ def main() -> int:
         _update_deps(results)
         settings_modal.sync_deps(results)
         stack.setCurrentWidget(home_view)
-        home_view.focus_input()
+        if window.isVisible():
+            home_view.focus_input()
 
     setup_view.setup_completed.connect(_open_home)
 
@@ -170,7 +215,8 @@ def main() -> int:
             setup_view.start_check()
         else:
             stack.setCurrentWidget(home_view)
-            home_view.focus_input()
+            if window.isVisible():
+                home_view.focus_input()
 
     boot_worker.completed.connect(_on_boot_checked)
 
@@ -179,7 +225,8 @@ def main() -> int:
         boot_worker.start()
 
     _center_on_screen(window)
-    window.show()
+    if not start_minimized:
+        window.show()
     QTimer.singleShot(0, _start_boot)
 
     return app.exec()

@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QPoint, QRectF, Qt
+from PySide6.QtCore import QEvent, QPoint, QRectF, Qt, Signal
 from PySide6.QtGui import (
+    QCloseEvent,
     QColor,
     QKeySequence,
     QMouseEvent,
@@ -29,10 +30,12 @@ class FramelessWindow(QWidget):
 
     CORNER_RADIUS = 14.0
     RESIZE_MARGIN = 6
+    quit_requested = Signal()
 
     def __init__(self, title: str = "Hoard", parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._drag_offset: QPoint | None = None
+        self._hide_to_tray = False
         self._bg_color = QColor(theme_manager.current.bg)
         self._border_color = QColor(theme_manager.current.window_border)
 
@@ -74,9 +77,20 @@ class FramelessWindow(QWidget):
         self.update()
 
     def _bind_shortcuts(self) -> None:
-        for key in (QKeySequence.StandardKey.Quit, QKeySequence.StandardKey.Close):
-            shortcut = QShortcut(key, self)
-            shortcut.activated.connect(self.close)
+        quit_sc = QShortcut(QKeySequence.StandardKey.Quit, self)
+        quit_sc.activated.connect(self.quit_requested.emit)
+        close_sc = QShortcut(QKeySequence.StandardKey.Close, self)
+        close_sc.activated.connect(self.close)
+
+    def set_hide_to_tray(self, enabled: bool) -> None:
+        self._hide_to_tray = enabled
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        if self._hide_to_tray:
+            event.ignore()
+            self.hide()
+            return
+        super().closeEvent(event)
 
     def _is_full_bleed(self) -> bool:
         return self.isMaximized() or self.isFullScreen()

@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QUrl
+import sys
+
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPainterPath, QPen, QPixmap
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from baixar import __version__
 from baixar.deps.paths import platform_target
 from baixar.theme import ThemePalette, theme_manager
+from baixar.window import recommended_shortcut
 
 SUPPORT_URL = "https://internetdozero.com.br/apoiar"
 SUPPORTED_SITES_URL = "https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md"
@@ -92,6 +95,23 @@ class AboutSettingsTab(QWidget):
         self._platform = QLabel(f"Plataforma: {os_name} ({arch})", self)
         layout.addWidget(self._platform)
 
+        shortcut_row = QHBoxLayout()
+        shortcut_row.setSpacing(8)
+        self._shortcut_lbl = QLabel(
+            f"Atalho global sugerido: {recommended_shortcut()}", self
+        )
+        shortcut_row.addWidget(self._shortcut_lbl)
+
+        self._copy_cmd_btn = QPushButton("Copiar --toggle", self)
+        self._copy_cmd_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._copy_cmd_btn.setFixedHeight(22)
+        self._copy_cmd_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._copy_cmd_btn.setToolTip("Copiar comando para configurar no atalho do sistema")
+        self._copy_cmd_btn.clicked.connect(self._copy_toggle_command)
+        shortcut_row.addWidget(self._copy_cmd_btn)
+        shortcut_row.addStretch(1)
+        layout.addLayout(shortcut_row)
+
         layout.addSpacing(4)
 
         actions = QHBoxLayout()
@@ -122,6 +142,14 @@ class AboutSettingsTab(QWidget):
         theme_manager.theme_changed.connect(self.apply_theme)
         self.apply_theme(theme_manager.current)
 
+    def _copy_toggle_command(self) -> None:
+        cmd = f'"{sys.executable}" -m baixar --toggle'
+        clipboard = QApplication.clipboard()
+        if clipboard is not None:
+            clipboard.setText(cmd)
+        self._copy_cmd_btn.setText("Copiado!")
+        QTimer.singleShot(1600, lambda: self._copy_cmd_btn.setText("Copiar --toggle"))
+
     def apply_theme(self, pal: ThemePalette) -> None:
         self._title.setStyleSheet(
             f"color: {pal.text}; font-size: 14px; font-weight: 600; background: transparent;"
@@ -131,6 +159,15 @@ class AboutSettingsTab(QWidget):
         )
         self._platform.setStyleSheet(
             f"color: {pal.text_subtle}; font-size: 11px; background: transparent;"
+        )
+        self._shortcut_lbl.setStyleSheet(
+            f"color: {pal.text_subtle}; font-size: 11px; background: transparent;"
+        )
+        self._copy_cmd_btn.setStyleSheet(
+            f"QPushButton {{ background: transparent; color: {pal.text_muted};"
+            f"  border: 1px solid {pal.border}; border-radius: 6px; padding: 0 8px; font-size: 10px; }}"
+            f"QPushButton:hover {{ color: {pal.text}; border-color: {pal.border_strong};"
+            f"  background: {pal.surface_hover}; }}"
         )
         self._support_btn.setIcon(_coffee_icon(pal.accent_text))
         self._support_btn.setStyleSheet(
