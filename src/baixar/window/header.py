@@ -78,13 +78,6 @@ class WindowHeader(QWidget):
         self._logo = _AppLogoIcon(left_container)
         self.left_layout.addWidget(self._logo)
 
-        self._title_label = QLabel(title, self)
-        self._title_label.setStyleSheet(
-            "color: #E8E8E8; font-size: 12px; font-weight: 600;"
-            " letter-spacing: 0.4px; background: transparent;"
-        )
-        self._title_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-
         right_container = QWidget(self)
         right_container.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.right_layout = QHBoxLayout(right_container)
@@ -97,8 +90,6 @@ class WindowHeader(QWidget):
         self._controls.close_clicked.connect(self._on_close)
         self.right_layout.addWidget(self._controls, 0, Qt.AlignmentFlag.AlignVCenter)
 
-        # Span all 3 columns for true mathematical horizontal centering.
-        grid.addWidget(self._title_label, 0, 0, 1, 3, Qt.AlignmentFlag.AlignCenter)
         grid.addWidget(left_container, 0, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         grid.addWidget(right_container, 0, 2, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         grid.setColumnStretch(1, 1)
@@ -107,10 +98,7 @@ class WindowHeader(QWidget):
         self.apply_theme(theme_manager.current)
 
     def apply_theme(self, palette: ThemePalette) -> None:
-        self._title_label.setStyleSheet(
-            f"color: {palette.text}; font-size: 12px; font-weight: 600;"
-            " letter-spacing: 0.4px; background: transparent;"
-        )
+        del palette
         self._logo.update()
         self._controls.refresh()
         self.update()

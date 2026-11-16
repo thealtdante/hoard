@@ -6,7 +6,7 @@ import sys
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPainterPath, QPen, QPixmap
-from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from baixar import __version__
 from baixar.deps.paths import platform_target
@@ -118,19 +118,28 @@ class AboutSettingsTab(QWidget):
 
         shortcut_row = QHBoxLayout()
         shortcut_row.setSpacing(8)
-        self._shortcut_lbl = QLabel(
-            f"Atalho global sugerido: {recommended_shortcut()}", self
-        )
-        shortcut_row.addWidget(self._shortcut_lbl)
+        self._shortcut_prefix = QLabel("Atalho global:", self)
+        shortcut_row.addWidget(self._shortcut_prefix)
 
-        self._copy_cmd_btn = QPushButton("", self)
+        self._shortcut_badge = QFrame(self)
+        self._shortcut_badge.setObjectName("ShortcutBadge")
+        badge_layout = QHBoxLayout(self._shortcut_badge)
+        badge_layout.setContentsMargins(9, 3, 4, 3)
+        badge_layout.setSpacing(6)
+
+        self._shortcut_lbl = QLabel(recommended_shortcut(), self._shortcut_badge)
+        badge_layout.addWidget(self._shortcut_lbl)
+
+        self._copy_cmd_btn = QPushButton("", self._shortcut_badge)
         self._copy_cmd_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._copy_cmd_btn.setFixedSize(24, 24)
-        self._copy_cmd_btn.setIconSize(QSize(14, 14))
+        self._copy_cmd_btn.setFixedSize(22, 22)
+        self._copy_cmd_btn.setIconSize(QSize(13, 13))
         self._copy_cmd_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._copy_cmd_btn.setToolTip("Copiar comando (--toggle) para configurar no atalho do sistema")
         self._copy_cmd_btn.clicked.connect(self._copy_toggle_command)
-        shortcut_row.addWidget(self._copy_cmd_btn)
+        badge_layout.addWidget(self._copy_cmd_btn)
+
+        shortcut_row.addWidget(self._shortcut_badge)
         shortcut_row.addStretch(1)
         layout.addLayout(shortcut_row)
 
@@ -187,8 +196,15 @@ class AboutSettingsTab(QWidget):
         self._platform.setStyleSheet(
             f"color: {pal.text_subtle}; font-size: 11px; background: transparent;"
         )
-        self._shortcut_lbl.setStyleSheet(
+        self._shortcut_prefix.setStyleSheet(
             f"color: {pal.text_subtle}; font-size: 11px; background: transparent;"
+        )
+        self._shortcut_badge.setStyleSheet(
+            f"QFrame#ShortcutBadge {{ background: {pal.surface_alt};"
+            f"  border: 1px solid {pal.border}; border-radius: 7px; }}"
+        )
+        self._shortcut_lbl.setStyleSheet(
+            f"color: {pal.text}; font-size: 11px; font-weight: 600; background: transparent;"
         )
         self._copy_cmd_btn.setIcon(_clipboard_icon(pal.text_muted))
         self._copy_cmd_btn.setStyleSheet(
