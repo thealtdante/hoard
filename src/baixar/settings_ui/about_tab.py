@@ -70,6 +70,27 @@ def _external_link_icon(color_hex: str) -> QIcon:
     return QIcon(pm)
 
 
+def _clipboard_icon(color_hex: str, copied: bool = False) -> QIcon:
+    """Draw a minimalist vector clipboard (or checkmark when copied) icon."""
+    pm = QPixmap(16, 16)
+    pm.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pm)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    pen = QPen(QColor(color_hex), 1.35, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    if copied:
+        painter.drawLine(QPointF(3.5, 8.5), QPointF(6.5, 11.5))
+        painter.drawLine(QPointF(6.5, 11.5), QPointF(12.5, 4.5))
+    else:
+        painter.drawRoundedRect(QRectF(4.0, 3.5, 8.0, 10.0), 1.4, 1.4)
+        painter.drawRoundedRect(QRectF(6.0, 2.0, 4.0, 2.2), 0.8, 0.8)
+
+    painter.end()
+    return QIcon(pm)
+
+
 class AboutSettingsTab(QWidget):
     """Minimal real info pane inside Settings -> Sobre."""
 
@@ -102,11 +123,12 @@ class AboutSettingsTab(QWidget):
         )
         shortcut_row.addWidget(self._shortcut_lbl)
 
-        self._copy_cmd_btn = QPushButton("Copiar --toggle", self)
+        self._copy_cmd_btn = QPushButton("", self)
         self._copy_cmd_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._copy_cmd_btn.setFixedHeight(22)
+        self._copy_cmd_btn.setFixedSize(24, 24)
+        self._copy_cmd_btn.setIconSize(QSize(14, 14))
         self._copy_cmd_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._copy_cmd_btn.setToolTip("Copiar comando para configurar no atalho do sistema")
+        self._copy_cmd_btn.setToolTip("Copiar comando (--toggle) para configurar no atalho do sistema")
         self._copy_cmd_btn.clicked.connect(self._copy_toggle_command)
         shortcut_row.addWidget(self._copy_cmd_btn)
         shortcut_row.addStretch(1)
@@ -147,8 +169,13 @@ class AboutSettingsTab(QWidget):
         clipboard = QApplication.clipboard()
         if clipboard is not None:
             clipboard.setText(cmd)
-        self._copy_cmd_btn.setText("Copiado!")
-        QTimer.singleShot(1600, lambda: self._copy_cmd_btn.setText("Copiar --toggle"))
+        self._copy_cmd_btn.setIcon(_clipboard_icon("#28C840", copied=True))
+        self._copy_cmd_btn.setToolTip("Comando copiado!")
+        QTimer.singleShot(1600, self._reset_copy_icon)
+
+    def _reset_copy_icon(self) -> None:
+        self._copy_cmd_btn.setIcon(_clipboard_icon(theme_manager.current.text_muted))
+        self._copy_cmd_btn.setToolTip("Copiar comando (--toggle) para configurar no atalho do sistema")
 
     def apply_theme(self, pal: ThemePalette) -> None:
         self._title.setStyleSheet(
@@ -163,11 +190,10 @@ class AboutSettingsTab(QWidget):
         self._shortcut_lbl.setStyleSheet(
             f"color: {pal.text_subtle}; font-size: 11px; background: transparent;"
         )
+        self._copy_cmd_btn.setIcon(_clipboard_icon(pal.text_muted))
         self._copy_cmd_btn.setStyleSheet(
-            f"QPushButton {{ background: transparent; color: {pal.text_muted};"
-            f"  border: 1px solid {pal.border}; border-radius: 6px; padding: 0 8px; font-size: 10px; }}"
-            f"QPushButton:hover {{ color: {pal.text}; border-color: {pal.border_strong};"
-            f"  background: {pal.surface_hover}; }}"
+            "QPushButton { background: transparent; border: 1px solid transparent; border-radius: 6px; }"
+            f"QPushButton:hover {{ border-color: {pal.border_strong}; background: {pal.surface_hover}; }}"
         )
         self._support_btn.setIcon(_coffee_icon(pal.accent_text))
         self._support_btn.setStyleSheet(
