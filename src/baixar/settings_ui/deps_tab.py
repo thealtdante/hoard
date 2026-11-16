@@ -33,10 +33,10 @@ class _DepHealthRow(QWidget):
         super().__init__(parent)
         self.spec = spec
         self._last_result: DepResult | None = None
-        self.setFixedHeight(40)
+        self.setFixedHeight(34)
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 0, 10, 0)
+        layout.setContentsMargins(12, 0, 12, 0)
         layout.setSpacing(8)
 
         self._dot = QLabel("●", self)
@@ -176,10 +176,16 @@ class DepsSettingsTab(QWidget):
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
 
-        self._list_frame = QFrame(scroll)
+        scroll_body = QWidget(scroll)
+        scroll_body.setStyleSheet("background: transparent;")
+        body_layout = QVBoxLayout(scroll_body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.setSpacing(0)
+
+        self._list_frame = QFrame(scroll_body)
         self._list_frame.setObjectName("SettingsDepsList")
         list_layout = QVBoxLayout(self._list_frame)
-        list_layout.setContentsMargins(0, 2, 0, 2)
+        list_layout.setContentsMargins(0, 4, 0, 4)
         list_layout.setSpacing(0)
 
         for spec in DEPENDENCY_SPECS:
@@ -188,7 +194,9 @@ class DepsSettingsTab(QWidget):
             self._rows[spec.key] = row
             list_layout.addWidget(row)
 
-        scroll.setWidget(self._list_frame)
+        body_layout.addWidget(self._list_frame)
+        body_layout.addStretch(1)
+        scroll.setWidget(scroll_body)
         layout.addWidget(scroll, 1)
 
         theme_manager.theme_changed.connect(self.apply_theme)
