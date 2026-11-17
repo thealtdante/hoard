@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import sys
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtCore import Signal
+from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon, QWidget
+
+from baixar.assets import icon_path
 
 
 def recommended_shortcut() -> str:
@@ -15,35 +17,8 @@ def recommended_shortcut() -> str:
 
 
 def _build_tray_icon() -> QIcon:
-    pm = QPixmap(32, 32)
-    pm.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pm)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor("#111111"))
-    painter.drawRoundedRect(QRectF(2.0, 2.0, 28.0, 28.0), 7.0, 7.0)
-
-    pen = QPen(
-        QColor("#F5F5F5"),
-        2.3,
-        Qt.PenStyle.SolidLine,
-        Qt.PenCapStyle.RoundCap,
-        Qt.PenJoinStyle.RoundJoin,
-    )
-    painter.setPen(pen)
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-
-    painter.drawLine(QPointF(16.0, 7.5), QPointF(16.0, 18.5))
-    painter.drawLine(QPointF(11.5, 14.5), QPointF(16.0, 19.0))
-    painter.drawLine(QPointF(20.5, 14.5), QPointF(16.0, 19.0))
-
-    painter.drawLine(QPointF(8.5, 20.0), QPointF(8.5, 23.5))
-    painter.drawLine(QPointF(8.5, 23.5), QPointF(23.5, 23.5))
-    painter.drawLine(QPointF(23.5, 23.5), QPointF(23.5, 20.0))
-
-    painter.end()
-    return QIcon(pm)
+    path = icon_path("app-icon-3d.png")
+    return QIcon(str(path)) if path.is_file() else QIcon()
 
 
 class HoardTrayIcon(QSystemTrayIcon):

@@ -7,12 +7,15 @@ from copy import deepcopy
 from pathlib import Path
 
 from PySide6.QtCore import QTimer
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QStackedWidget, QSystemTrayIcon
 
+from baixar.assets import icon_path
 from baixar.config import load_config, save_config
 from baixar.deps import DepResult, DepStatus, QuickCheckWorker
 from baixar.downloader import DownloadRequest, DownloadResult, DownloadWorker
 from baixar.home_ui import AdvancedModal, AdvancedOptions, HomeView
+from baixar.installer import install_native_app, uninstall_native_app
 from baixar.settings_ui import SettingsModal
 from baixar.setup_ui import SetupView, SplashView
 from baixar.theme import ThemePalette, theme_manager
@@ -31,12 +34,28 @@ def _center_on_screen(window: FramelessWindow) -> None:
 
 def main() -> int:
     args = set(sys.argv[1:])
+    if "--install" in args:
+        installed = install_native_app()
+        for item in installed:
+            print(item)
+        return 0 if installed else 1
+    if "--uninstall" in args:
+        for item in uninstall_native_app():
+            print(item)
+        return 0
+
     toggle_mode = "--toggle" in args
     start_minimized = "--minimized" in args
 
     app = QApplication(sys.argv)
     app.setApplicationName("Hoard")
     app.setOrganizationName("Hoard")
+    app.setDesktopFileName("hoard")
+
+    app_icon_file = icon_path("app-icon-3d.png")
+    app_icon = QIcon(str(app_icon_file)) if app_icon_file.is_file() else QIcon()
+    if not app_icon.isNull():
+        app.setWindowIcon(app_icon)
 
     bridge = SingleInstanceBridge()
     if bridge.try_send_to_existing("toggle" if toggle_mode else "show"):
@@ -47,6 +66,8 @@ def main() -> int:
     theme_manager.set_theme(cfg.theme)
 
     window = FramelessWindow(title="Hoard")
+    if not app_icon.isNull():
+        window.setWindowIcon(app_icon)
     stack = QStackedWidget(window.body)
     window.content_layout.addWidget(stack)
 
