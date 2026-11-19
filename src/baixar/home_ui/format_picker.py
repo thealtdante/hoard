@@ -105,6 +105,18 @@ class FormatPicker(QWidget):
     def current_format(self) -> str:
         return self._selected_by_mode[self._mode]
 
+    def set_defaults(self, mode: str, video_fmt: str, audio_fmt: str) -> None:
+        if video_fmt in VIDEO_FORMATS:
+            self._selected_by_mode["video"] = video_fmt
+        if audio_fmt in AUDIO_FORMATS:
+            self._selected_by_mode["audio"] = audio_fmt
+        target_mode = mode if mode in ("video", "audio") else "video"
+        self._mode = target_mode
+        self._video_btn.setChecked(target_mode == "video")
+        self._audio_btn.setChecked(target_mode == "audio")
+        self._rebuild_chips()
+        self.selection_changed.emit(self._mode, self.current_format)
+
     def _make_mode_button(self, text: str, mode: str, checked: bool) -> QPushButton:
         btn = QPushButton(text, self)
         btn.setCheckable(True)

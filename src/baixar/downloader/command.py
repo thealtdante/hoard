@@ -106,12 +106,24 @@ def _is_available(deps: dict[str, DepResult], key: str) -> bool:
 
 
 def _build_output_template(req: DownloadRequest) -> str:
-    """Build a collision-free, cross-platform output template per quality and clip."""
-    parts = [req.quality]
+    """Build a collision-free, cross-platform output template per preset, quality, and clip."""
+    clip_part = ""
     if _has_clip(req):
         s = (req.advanced.clip_start.strip() or "0").replace(":", "-")
         e = (req.advanced.clip_end.strip() or "fim").replace(":", "-")
-        parts.append(f"{s}_{e}")
+        clip_part = f" {s}_{e}"
+
+    preset = req.filename_preset
+    if preset == "title_only":
+        return f"%(title).120B{clip_part}.%(ext)s"
+    if preset == "channel_title":
+        return f"%(uploader,channel|Hoard).40B - %(title).90B{clip_part}.%(ext)s"
+    if preset == "date_title":
+        return f"%(upload_date>%Y-%m-%d|sem-data)s - %(title).90B{clip_part}.%(ext)s"
+
+    parts = [req.quality]
+    if clip_part:
+        parts.append(clip_part.strip())
     suffix = " ".join(p for p in parts if p)
     return f"%(title).100B [%(id)s {suffix}].%(ext)s"
 
@@ -213,6 +225,12 @@ def build_command(
             "--downloader-args",
             "aria2c:-x 16 -s 16 -k 1M --file-allocation=none --summary-interval=1",
         ]
+
+    # Network limits & proxy from global settings
+    if req.rate_limit.strip():
+        argv += ["--limit-rate", req.rate_limit.strip()]
+    if req.proxy_url.strip():
+        argv += ["--proxy", req.proxy_url.strip()]
 
     # Power-user extra flags (safe cross-platform split, shell=False)
     if adv.extra_args.strip():

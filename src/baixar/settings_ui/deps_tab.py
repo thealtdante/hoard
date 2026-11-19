@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -20,7 +21,9 @@ from baixar.deps import (
     DepSpec,
     DepStatus,
     QuickCheckWorker,
+    YtDlpUpdateWorker,
 )
+from baixar.deps.paths import managed_bin_dir
 from baixar.theme import ThemePalette, theme_manager
 
 
@@ -153,14 +156,30 @@ class DepsSettingsTab(QWidget):
         self._results: dict[str, DepResult] = {}
         self._check_worker: QuickCheckWorker | None = None
         self._install_worker: DepInstallWorker | None = None
+        self._update_worker: YtDlpUpdateWorker | None = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
         top = QHBoxLayout()
+        top.setSpacing(6)
         self._summary = QLabel("Status das ferramentas locais e do sistema.", self)
         top.addWidget(self._summary, 1)
+
+        self._update_yt_btn = QPushButton("Atualizar yt-dlp", self)
+        self._update_yt_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._update_yt_btn.setFixedHeight(26)
+        self._update_yt_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._update_yt_btn.clicked.connect(self.update_yt_dlp_now)
+        top.addWidget(self._update_yt_btn)
+
+        self._bin_btn = QPushButton("Pasta bin", self)
+        self._bin_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._bin_btn.setFixedHeight(26)
+        self._bin_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._bin_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(managed_bin_dir()))))
+        top.addWidget(self._bin_btn)
 
         self._recheck_btn = QPushButton("Verificar", self)
         self._recheck_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -206,13 +225,17 @@ class DepsSettingsTab(QWidget):
         self._summary.setStyleSheet(
             f"color: {pal.text_muted}; font-size: 11px; background: transparent;"
         )
-        self._recheck_btn.setStyleSheet(
+        btn_style = (
             f"QPushButton {{ background: transparent; color: {pal.text_muted};"
             f"  border: 1px solid {pal.border}; border-radius: 7px;"
-            "  padding: 0 10px; font-size: 11px; }"
+            "  padding: 0 9px; font-size: 11px; }"
             f"QPushButton:hover {{ color: {pal.text}; border-color: {pal.border_strong};"
             f"  background: {pal.surface_hover}; }}"
+            f"QPushButton:disabled {{ color: {pal.text_subtle}; }}"
         )
+        self._update_yt_btn.setStyleSheet(btn_style)
+        self._bin_btn.setStyleSheet(btn_style)
+        self._recheck_btn.setStyleSheet(btn_style)
         self._list_frame.setStyleSheet(
             f"QFrame#SettingsDepsList {{ background: {pal.surface_alt};"
             f"  border: 1px solid {pal.border}; border-radius: 9px; }}"
@@ -246,13 +269,39 @@ class DepsSettingsTab(QWidget):
         self._install_worker.completed.connect(self._on_install_done)
         self._install_worker.start()
 
+    def update_yt_dlp_now(self) -> None:
+        if self._is_busy():
+            return
+        self._set_busy(True)
+        self._summary.setText("Atualizando yt-dlp...")
+        self._update_worker = YtDlpUpdateWorker(self._results.get("yt-dlp"), self)
+        self._update_worker.progress_changed.connect(
+            lambda pct: self._summary.setText(f"Atualizando yt-dlp... {pct}%")
+        )
+        self._update_worker.completed.connect(self._on_ytdlp_updated)
+        self._update_worker.start()
+
+    def _on_ytdlp_updated(self, result: DepResult | None, error: str) -> None:
+        self._update_worker = None
+        self._set_busy(False)
+        if result is not None:
+            self._results[result.key] = result
+            if result.key in self._rows:
+                self._rows[result.key].apply_result(result)
+            self._update_summary()
+            self.deps_updated.emit(dict(self._results))
+        elif error:
+            self._summary.setText(f"Erro ao atualizar: {error}")
+
     def _is_busy(self) -> bool:
         c = self._check_worker is not None and self._check_worker.isRunning()
         i = self._install_worker is not None and self._install_worker.isRunning()
-        return c or i
+        u = self._update_worker is not None and self._update_worker.isRunning()
+        return c or i or u
 
     def _set_busy(self, busy: bool) -> None:
         self._recheck_btn.setEnabled(not busy)
+        self._update_yt_btn.setEnabled(not busy)
         for row in self._rows.values():
             row.set_busy(busy)
 

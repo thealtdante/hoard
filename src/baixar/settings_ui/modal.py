@@ -19,6 +19,7 @@ from baixar.deps import DepResult, DepStatus
 from baixar.settings_ui.about_tab import AboutSettingsTab
 from baixar.settings_ui.deps_tab import DepsSettingsTab
 from baixar.settings_ui.general_tab import GeneralSettingsTab
+from baixar.settings_ui.network_tab import NetworkSettingsTab
 from baixar.settings_ui.theme_tab import ThemeSettingsTab
 from baixar.settings_ui.widgets import CloseIconButton
 from baixar.theme import ThemePalette, theme_manager
@@ -101,10 +102,12 @@ class SettingsModal(QWidget):
 
         self._pages = QStackedWidget(right)
         self.general_tab = GeneralSettingsTab(self._pages)
+        self.network_tab = NetworkSettingsTab(self._pages)
         self.deps_tab = DepsSettingsTab(self._pages)
         self.theme_tab = ThemeSettingsTab(self._pages)
         self.about_tab = AboutSettingsTab(self._pages)
         self._pages.addWidget(self.general_tab)
+        self._pages.addWidget(self.network_tab)
         self._pages.addWidget(self.deps_tab)
         self._pages.addWidget(self.theme_tab)
         self._pages.addWidget(self.about_tab)
@@ -114,7 +117,7 @@ class SettingsModal(QWidget):
         self.general_tab.install_aria2_requested.connect(self._open_deps_and_install_aria2)
 
         self._nav_buttons: list[QPushButton] = []
-        for idx, label in enumerate(("Geral", "Dependências", "Tema", "Sobre")):
+        for idx, label in enumerate(("Geral", "Rede", "Dependências", "Tema", "Sobre")):
             btn = QPushButton(label, sidebar)
             btn.setCheckable(True)
             btn.setChecked(idx == 0)
@@ -186,8 +189,8 @@ class SettingsModal(QWidget):
         self.general_tab.set_aria2_available(aria is not None and aria.status == DepStatus.OK)
 
     def _open_deps_and_install_aria2(self) -> None:
-        self._nav_buttons[1].setChecked(True)
-        self._select_tab(1, "Dependências")
+        self._nav_buttons[2].setChecked(True)
+        self._select_tab(2, "Dependências")
         self.deps_tab.install_dependency("aria2")
 
     def _select_tab(self, index: int, title: str) -> None:

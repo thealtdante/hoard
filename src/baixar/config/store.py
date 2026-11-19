@@ -13,8 +13,17 @@ from PySide6.QtCore import QStandardPaths
 class AppConfig:
     theme: str = "default"
     download_dir: str = ""
+    default_mode: str = "video"
+    default_video_format: str = "MP4"
+    default_audio_format: str = "MP3"
     quality_preference: str = "1080p"
+    audio_quality_preference: str = "320k"
+    filename_preset: str = "id_quality"
+    default_cookies: str = "none"
     turbo_enabled: bool = True
+    minimize_to_tray: bool = True
+    rate_limit: str = ""
+    proxy_url: str = ""
     setup_done: bool = False
 
 
@@ -37,8 +46,17 @@ def load_config() -> AppConfig:
         return AppConfig(
             theme=str(raw.get("theme", "default")),
             download_dir=str(raw.get("download_dir", "")),
+            default_mode=str(raw.get("default_mode", "video")),
+            default_video_format=str(raw.get("default_video_format", "MP4")),
+            default_audio_format=str(raw.get("default_audio_format", "MP3")),
             quality_preference=str(raw.get("quality_preference", "1080p")),
+            audio_quality_preference=str(raw.get("audio_quality_preference", "320k")),
+            filename_preset=str(raw.get("filename_preset", "id_quality")),
+            default_cookies=str(raw.get("default_cookies", "none")),
             turbo_enabled=bool(raw.get("turbo_enabled", True)),
+            minimize_to_tray=bool(raw.get("minimize_to_tray", True)),
+            rate_limit=str(raw.get("rate_limit", "")),
+            proxy_url=str(raw.get("proxy_url", "")),
             setup_done=bool(raw.get("setup_done", False)),
         )
     except (OSError, json.JSONDecodeError, ValueError):

@@ -22,6 +22,7 @@ from baixar.home_ui.advanced_state import AdvancedOptions
 from baixar.home_ui.format_picker import FormatPicker
 from baixar.home_ui.pixel_logo import PixelHoardLogo
 from baixar.home_ui.quality_slider import QualitySlider
+from baixar.home_ui.update_banner import UpdateBanner
 from baixar.home_ui.url_input import UrlInputBar
 from baixar.settings_ui import GearIconButton
 from baixar.theme import ThemePalette, theme_manager
@@ -34,6 +35,7 @@ class HomeView(QWidget):
     cancel_requested = Signal()
     settings_requested = Signal()
     advanced_requested = Signal()
+    ytdlp_update_requested = Signal()
 
     def __init__(self, advanced_options: AdvancedOptions | None = None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -62,7 +64,11 @@ class HomeView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(16)
 
-        # 0. Pixel-art HOARD wordmark
+        # 0. In-app yt-dlp update banner + Pixel-art HOARD wordmark
+        self.update_banner = UpdateBanner(panel)
+        self.update_banner.update_requested.connect(self.ytdlp_update_requested.emit)
+        layout.addWidget(self.update_banner)
+
         self._logo = PixelHoardLogo(panel)
         layout.addWidget(self._logo, 0, Qt.AlignmentFlag.AlignHCenter)
         layout.addSpacing(8)
@@ -92,9 +98,8 @@ class HomeView(QWidget):
         self._quality_slider = QualitySlider(self._options_card)
         card_layout.addWidget(self._quality_slider)
 
-        self._format_picker.selection_changed.connect(
-            self._quality_slider.set_mode_and_format
-        )
+        self._last_mode = "video"
+        self._format_picker.selection_changed.connect(self._on_picker_changed)
         layout.addWidget(self._options_card)
 
         # 3. Primary Download / Cancel button
@@ -225,8 +230,36 @@ class HomeView(QWidget):
     def current_url(self) -> str:
         return self._url_bar.url_text
 
-    def set_default_quality(self, code: str) -> None:
-        self._quality_slider.set_quality_code(code)
+    def set_defaults(
+        self,
+        mode: str,
+        video_fmt: str,
+        audio_fmt: str,
+        video_quality: str,
+        audio_quality: str,
+    ) -> None:
+        self._video_quality_pref = video_quality
+        self._audio_quality_pref = audio_quality
+        self._format_picker.set_defaults(mode, video_fmt, audio_fmt)
+        self._apply_quality_for_mode(self._format_picker.current_mode)
+
+    def set_default_quality(self, code: str, mode: str = "video") -> None:
+        if mode == "audio":
+            self._audio_quality_pref = code
+        else:
+            self._video_quality_pref = code
+        if self._format_picker.current_mode == mode:
+            self._quality_slider.set_quality_code(code)
+
+    def _on_picker_changed(self, mode: str, fmt: str) -> None:
+        self._quality_slider.set_mode_and_format(mode, fmt)
+        if mode != self._last_mode:
+            self._last_mode = mode
+            self._apply_quality_for_mode(mode)
+
+    def _apply_quality_for_mode(self, mode: str) -> None:
+        target = getattr(self, "_audio_quality_pref", "320k") if mode == "audio" else getattr(self, "_video_quality_pref", "1080p")
+        self._quality_slider.set_quality_code(target)
 
     def set_downloading(self, active: bool) -> None:
         self._is_downloading = active

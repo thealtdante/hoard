@@ -12,7 +12,13 @@ from PySide6.QtWidgets import QApplication, QStackedWidget, QSystemTrayIcon
 
 from baixar.assets import icon_path
 from baixar.config import load_config, save_config
-from baixar.deps import DepResult, DepStatus, QuickCheckWorker
+from baixar.deps import (
+    DepResult,
+    DepStatus,
+    QuickCheckWorker,
+    YtDlpUpdateCheckWorker,
+    YtDlpUpdateWorker,
+)
 from baixar.downloader import DownloadRequest, DownloadResult, DownloadWorker
 from baixar.home_ui import AdvancedModal, AdvancedOptions, HomeView
 from baixar.installer import install_native_app, uninstall_native_app
@@ -73,9 +79,16 @@ def main() -> int:
 
     splash_view = SplashView(parent=stack)
     setup_view = SetupView(parent=stack)
-    advanced_options = AdvancedOptions()
+    advanced_options = AdvancedOptions(cookies_source=cfg.default_cookies)
     home_view = HomeView(advanced_options=advanced_options, parent=stack)
-    home_view.set_default_quality(cfg.quality_preference)
+    home_view.set_defaults(
+        cfg.default_mode,
+        cfg.default_video_format,
+        cfg.default_audio_format,
+        cfg.quality_preference,
+        cfg.audio_quality_preference,
+    )
+    home_view.sync_advanced_pills()
 
     stack.addWidget(splash_view)
     stack.addWidget(setup_view)
@@ -83,13 +96,15 @@ def main() -> int:
     stack.setCurrentWidget(splash_view)
 
     settings_modal = SettingsModal(host=window.body)
-    settings_modal.general_tab.apply_saved(
-        cfg.download_dir, cfg.quality_preference, cfg.turbo_enabled
-    )
+    settings_modal.general_tab.apply_saved(cfg)
+    settings_modal.network_tab.apply_saved(cfg.rate_limit, cfg.proxy_url)
     home_view.settings_requested.connect(settings_modal.open_modal)
 
     deps_state: dict[str, DepResult] = {}
     active_worker: list[DownloadWorker | None] = [None]
+    update_check_worker: list[YtDlpUpdateCheckWorker | None] = [None]
+    update_worker: list[YtDlpUpdateWorker | None] = [None]
+    tray_available = QSystemTrayIcon.isSystemTrayAvailable()
 
     def _update_deps(results: dict[str, DepResult]) -> None:
         deps_state.clear()
@@ -97,33 +112,85 @@ def main() -> int:
 
     settings_modal.deps_tab.deps_updated.connect(_update_deps)
 
+    def _save_attr(attr: str, value) -> None:
+        setattr(cfg, attr, value)
+        save_config(cfg)
+
     def _on_theme_changed(pal: ThemePalette) -> None:
-        cfg.theme = pal.key
-        save_config(cfg)
+        _save_attr("theme", pal.key)
 
-    def _on_dir_changed(path: Path) -> None:
-        cfg.download_dir = str(path)
-        save_config(cfg)
+    def _on_default_format(mode: str, fmt: str) -> None:
+        attr = "default_audio_format" if mode == "audio" else "default_video_format"
+        _save_attr(attr, fmt)
+        home_view.set_defaults(
+            cfg.default_mode,
+            cfg.default_video_format,
+            cfg.default_audio_format,
+            cfg.quality_preference,
+            cfg.audio_quality_preference,
+        )
 
-    def _on_quality_changed(code: str) -> None:
-        cfg.quality_preference = code
-        save_config(cfg)
-        home_view.set_default_quality(code)
+    def _on_cookies_changed(source: str) -> None:
+        _save_attr("default_cookies", source)
+        advanced_options.cookies_source = source
+        home_view.sync_advanced_pills()
 
-    def _on_turbo_changed(enabled: bool) -> None:
-        cfg.turbo_enabled = enabled
-        save_config(cfg)
+    def _on_tray_pref_changed(enabled: bool) -> None:
+        _save_attr("minimize_to_tray", enabled)
+        window.set_hide_to_tray(enabled and tray_available)
 
     theme_manager.theme_changed.connect(_on_theme_changed)
-    settings_modal.general_tab.download_dir_changed.connect(_on_dir_changed)
-    settings_modal.general_tab.quality_pref_changed.connect(_on_quality_changed)
-    settings_modal.general_tab.turbo_changed.connect(_on_turbo_changed)
+    gen = settings_modal.general_tab
+    gen.download_dir_changed.connect(lambda p: _save_attr("download_dir", str(p)))
+    gen.default_mode_changed.connect(lambda m: (_save_attr("default_mode", m), _on_default_format(m, cfg.default_audio_format if m == "audio" else cfg.default_video_format)))
+    gen.default_format_changed.connect(_on_default_format)
+    gen.quality_pref_changed.connect(lambda q: (_save_attr("quality_preference", q), home_view.set_default_quality(q, "video")))
+    gen.audio_quality_pref_changed.connect(lambda q: (_save_attr("audio_quality_preference", q), home_view.set_default_quality(q, "audio")))
+    gen.filename_preset_changed.connect(lambda p: _save_attr("filename_preset", p))
+    gen.default_cookies_changed.connect(_on_cookies_changed)
+    gen.turbo_changed.connect(lambda e: _save_attr("turbo_enabled", e))
+    gen.minimize_to_tray_changed.connect(_on_tray_pref_changed)
+
+    net = settings_modal.network_tab
+    net.rate_limit_changed.connect(lambda r: _save_attr("rate_limit", r))
+    net.proxy_changed.connect(lambda p: _save_attr("proxy_url", p))
 
     advanced_modal = AdvancedModal(host=window.body, options=advanced_options)
     home_view.advanced_requested.connect(
         lambda: advanced_modal.open_modal(home_view.current_url, deps_state)
     )
     advanced_modal.options_changed.connect(lambda _opts: home_view.sync_advanced_pills())
+
+    def _start_ytdlp_update_check() -> None:
+        yt_dep = deps_state.get("yt-dlp")
+        if yt_dep is None or not yt_dep.version or update_check_worker[0] is not None:
+            return
+        checker = YtDlpUpdateCheckWorker(yt_dep.version, parent=window)
+        update_check_worker[0] = checker
+        checker.update_available.connect(home_view.update_banner.show_update)
+        checker.start()
+
+    def _on_banner_update_requested() -> None:
+        if update_worker[0] is not None and update_worker[0].isRunning():
+            return
+        home_view.update_banner.set_updating(None)
+        worker = YtDlpUpdateWorker(deps_state.get("yt-dlp"), parent=window)
+        update_worker[0] = worker
+        worker.progress_changed.connect(home_view.update_banner.set_updating)
+
+        def _on_updated(res: DepResult | None, err: str) -> None:
+            update_worker[0] = None
+            if res is not None:
+                deps_state[res.key] = res
+                settings_modal.sync_deps(deps_state)
+                home_view.update_banner.show_done(res.version)
+            else:
+                home_view.update_banner.show_done("", err or "erro")
+
+        worker.completed.connect(_on_updated)
+        worker.start()
+
+    home_view.ytdlp_update_requested.connect(_on_banner_update_requested)
 
     def _on_download_requested(
         url: str,
@@ -144,6 +211,9 @@ def main() -> int:
             turbo_enabled=settings_modal.general_tab.turbo_enabled,
             advanced=deepcopy(advanced_options),
             batch_file=batch_file,
+            filename_preset=cfg.filename_preset,
+            rate_limit=cfg.rate_limit,
+            proxy_url=cfg.proxy_url,
         )
         worker = DownloadWorker(req, deps_state, parent=window)
         active_worker[0] = worker
@@ -167,9 +237,10 @@ def main() -> int:
         if worker is not None and worker.isRunning():
             worker.cancel()
             worker.wait(1500)
-        if boot_worker.isRunning():
-            boot_worker.requestInterruption()
-            boot_worker.wait(1000)
+        for bg in (boot_worker, update_check_worker[0], update_worker[0]):
+            if bg is not None and bg.isRunning():
+                bg.requestInterruption()
+                bg.wait(1000)
 
     def _show_window() -> None:
         if window.isMinimized():
@@ -188,10 +259,7 @@ def main() -> int:
             _show_window()
 
     def _on_ipc_command(cmd: str) -> None:
-        if cmd == "toggle":
-            _toggle_window()
-        else:
-            _show_window()
+        _toggle_window() if cmd == "toggle" else _show_window()
 
     def _quit_app() -> None:
         window.set_hide_to_tray(False)
@@ -201,12 +269,12 @@ def main() -> int:
     window.quit_requested.connect(_quit_app)
     app.aboutToQuit.connect(_cleanup_on_quit)
 
-    if QSystemTrayIcon.isSystemTrayAvailable():
+    if tray_available:
         tray = HoardTrayIcon(window)
         tray.toggle_requested.connect(_toggle_window)
         tray.quit_requested.connect(_quit_app)
         tray.show()
-        window.set_hide_to_tray(True)
+        window.set_hide_to_tray(cfg.minimize_to_tray)
 
     home_view.download_requested.connect(_on_download_requested)
     home_view.cancel_requested.connect(_on_cancel_requested)
@@ -219,6 +287,7 @@ def main() -> int:
         stack.setCurrentWidget(home_view)
         if window.isVisible():
             home_view.focus_input()
+        _start_ytdlp_update_check()
 
     setup_view.setup_completed.connect(_open_home)
 
@@ -238,16 +307,13 @@ def main() -> int:
             stack.setCurrentWidget(home_view)
             if window.isVisible():
                 home_view.focus_input()
+            _start_ytdlp_update_check()
 
     boot_worker.completed.connect(_on_boot_checked)
-
-    def _start_boot() -> None:
-        splash_view.start_animation()
-        boot_worker.start()
 
     _center_on_screen(window)
     if not start_minimized:
         window.show()
-    QTimer.singleShot(0, _start_boot)
+    QTimer.singleShot(0, lambda: (splash_view.start_animation(), boot_worker.start()))
 
     return app.exec()

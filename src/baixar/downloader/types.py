@@ -99,6 +99,9 @@ class DownloadRequest:
     turbo_enabled: bool = True
     advanced: AdvancedOptions = field(default_factory=AdvancedOptions)
     batch_file: Path | None = None
+    filename_preset: str = "id_quality"  # id_quality | title_only | channel_title | date_title
+    rate_limit: str = ""
+    proxy_url: str = ""
 
 
 @dataclass(frozen=True)

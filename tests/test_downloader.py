@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from baixar.deps import DepResult, DepStatus
+from baixar.deps.updater import _parse_ver_tuple
 from baixar.downloader import (
     AdvancedOptions,
     DownloadRequest,
@@ -194,6 +195,26 @@ class TestCommandBuilder(unittest.TestCase):
         webm_argv, _ = build_command(webm_req, _fake_deps(with_aria2=False))
         self.assertIn("--write-subs", webm_argv)
         self.assertNotIn("--embed-subs", webm_argv)
+
+    def test_filename_presets_rate_limit_proxy_and_version_cmp(self) -> None:
+        req = DownloadRequest(
+            url="https://example.com/v",
+            mode="video",
+            fmt="MP4",
+            quality="1080p",
+            output_dir=Path("Downloads"),
+            turbo_enabled=False,
+            filename_preset="title_only",
+            rate_limit="5M",
+            proxy_url="http://127.0.0.1:8080",
+        )
+        argv, _ = build_command(req, _fake_deps(with_aria2=False))
+        self.assertIn("%(title).120B.%(ext)s", argv)
+        self.assertIn("--limit-rate", argv)
+        self.assertIn("5M", argv)
+        self.assertIn("--proxy", argv)
+        self.assertIn("http://127.0.0.1:8080", argv)
+        self.assertGreater(_parse_ver_tuple("2026.12.01"), _parse_ver_tuple("2026.11.23"))
 
 
 class TestProgressParser(unittest.TestCase):

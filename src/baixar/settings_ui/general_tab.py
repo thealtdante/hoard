@@ -1,4 +1,4 @@
-"""General settings tab: destination folder, quality preference, and Turbo mode."""
+"""General settings tab: folder, defaults (video & audio), naming, cookies, tray, OS."""
 
 from __future__ import annotations
 
@@ -13,20 +13,50 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
 
+from baixar.config import AppConfig
+from baixar.installer import install_native_app, uninstall_native_app
 from baixar.settings_ui.widgets import FolderIconButton, ToggleSwitch
 from baixar.theme import ThemePalette, theme_manager
 
-QUALITY_PRESETS: tuple[tuple[str, str], ...] = (
+VIDEO_QUALITY_PRESETS: tuple[tuple[str, str], ...] = (
     ("best", "Melhor disponível"),
     ("2160p", "4K (2160p)"),
     ("1440p", "2K (1440p)"),
     ("1080p", "Full HD (1080p)"),
     ("720p", "HD (720p)"),
     ("480p", "SD (480p)"),
+    ("360p", "360p"),
+)
+
+AUDIO_QUALITY_PRESETS: tuple[tuple[str, str], ...] = (
+    ("best", "Melhor disponível"),
+    ("320k", "320 kbps"),
+    ("256k", "256 kbps"),
+    ("192k", "192 kbps"),
+    ("128k", "128 kbps"),
+    ("96k", "96 kbps"),
+)
+
+FILENAME_PRESETS: tuple[tuple[str, str], ...] = (
+    ("id_quality", "Título [ID · Qualidade]"),
+    ("title_only", "Título apenas"),
+    ("channel_title", "Canal - Título"),
+    ("date_title", "Data - Título"),
+)
+
+COOKIES_PRESETS: tuple[tuple[str, str], ...] = (
+    ("none", "Desativado"),
+    ("firefox", "Firefox"),
+    ("chrome", "Chrome"),
+    ("chromium", "Chromium"),
+    ("edge", "Edge"),
+    ("brave", "Brave"),
+    ("safari", "Safari"),
 )
 
 
@@ -37,206 +67,276 @@ def default_downloads_dir() -> Path:
 
 
 class GeneralSettingsTab(QWidget):
-    """General preferences pane inside the Settings modal."""
+    """Scrollable General preferences pane inside the Settings modal."""
 
     download_dir_changed = Signal(Path)
+    default_mode_changed = Signal(str)
+    default_format_changed = Signal(str, str)
     quality_pref_changed = Signal(str)
+    audio_quality_pref_changed = Signal(str)
+    filename_preset_changed = Signal(str)
+    default_cookies_changed = Signal(str)
     turbo_changed = Signal(bool)
+    minimize_to_tray_changed = Signal(bool)
     install_aria2_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._download_dir = default_downloads_dir()
         self._aria2_available = False
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(18)
-
         self._labels: list[QLabel] = []
         self._dividers: list[QFrame] = []
+        self._combos: list[QComboBox] = []
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+
+        scroll = QScrollArea(self)
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+
+        body = QWidget(scroll)
+        body.setStyleSheet("background: transparent;")
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(0, 0, 6, 4)
+        layout.setSpacing(14)
 
         # 1. Salvar em
-        save_block = QVBoxLayout()
-        save_block.setSpacing(6)
-        save_block.addWidget(self._make_label("Salvar em"))
-
+        layout.addWidget(self._make_label("Salvar em"))
         path_row = QHBoxLayout()
         path_row.setSpacing(8)
-
-        self._path_edit = QLineEdit(str(self._download_dir), self)
+        self._path_edit = QLineEdit(str(self._download_dir), body)
         self._path_edit.setReadOnly(True)
         self._path_edit.setFixedHeight(32)
-        self._path_edit.setToolTip(str(self._download_dir))
-        self._path_edit.setStyleSheet(
-            "QLineEdit {"
-            "  background: #0F0F0F; color: #CFCFCF; border: 1px solid #222222;"
-            "  border-radius: 7px; padding: 0 10px; font-size: 12px;"
-            "}"
-        )
         path_row.addWidget(self._path_edit, 1)
-
-        self._folder_btn = FolderIconButton(self)
+        self._folder_btn = FolderIconButton(body)
         self._folder_btn.clicked.connect(self._pick_folder)
         path_row.addWidget(self._folder_btn)
-
-        save_block.addLayout(path_row)
-        layout.addLayout(save_block)
+        layout.addLayout(path_row)
 
         layout.addWidget(self._make_divider())
 
-        # 2. Preferências de qualidade
-        qual_block = QVBoxLayout()
-        qual_block.setSpacing(6)
-        qual_block.addWidget(self._make_label("Preferências de qualidade"))
-
-        self._quality_combo = QComboBox(self)
-        self._quality_combo.setFixedHeight(32)
-        self._quality_combo.setCursor(Qt.CursorShape.PointingHandCursor)
-        for code, text in QUALITY_PRESETS:
-            self._quality_combo.addItem(text, code)
-        self._quality_combo.setCurrentIndex(3)  # Full HD (1080p)
-        self._quality_combo.setStyleSheet(
-            "QComboBox {"
-            "  background: #0F0F0F; color: #E5E5E5; border: 1px solid #222222;"
-            "  border-radius: 7px; padding: 0 10px; font-size: 12px;"
-            "}"
-            "QComboBox:hover { border-color: #363636; }"
-            "QComboBox::drop-down { border: none; width: 24px; }"
-            "QComboBox QAbstractItemView {"
-            "  background: #111111; color: #E5E5E5; border: 1px solid #262626;"
-            "  selection-background-color: #242424; selection-color: #FFFFFF;"
-            "  outline: none;"
-            "}"
+        # 2. Modo & Formatos padrão ao abrir
+        layout.addWidget(self._make_label("Padrão ao abrir (Modo e Formato)"))
+        fmt_row = QHBoxLayout()
+        fmt_row.setSpacing(8)
+        self._mode_combo = self._make_combo([("video", "Vídeo"), ("audio", "Áudio")], body)
+        self._vfmt_combo = self._make_combo([(f, f) for f in ("MP4", "MKV", "WEBM", "MOV")], body)
+        self._afmt_combo = self._make_combo([(f, f) for f in ("MP3", "M4A", "OPUS", "FLAC", "WAV")], body)
+        self._mode_combo.currentIndexChanged.connect(
+            lambda _i: self.default_mode_changed.emit(str(self._mode_combo.currentData()))
         )
-        self._quality_combo.currentIndexChanged.connect(self._on_quality_changed)
-        qual_block.addWidget(self._quality_combo)
-        layout.addLayout(qual_block)
+        self._vfmt_combo.currentIndexChanged.connect(
+            lambda _i: self.default_format_changed.emit("video", str(self._vfmt_combo.currentData()))
+        )
+        self._afmt_combo.currentIndexChanged.connect(
+            lambda _i: self.default_format_changed.emit("audio", str(self._afmt_combo.currentData()))
+        )
+        fmt_row.addWidget(self._mode_combo, 1)
+        fmt_row.addWidget(self._vfmt_combo, 1)
+        fmt_row.addWidget(self._afmt_combo, 1)
+        layout.addLayout(fmt_row)
+
+        # 3. Qualidade padrão (Vídeo & Música)
+        layout.addWidget(self._make_label("Qualidade padrão (Vídeo e Música)"))
+        qual_row = QHBoxLayout()
+        qual_row.setSpacing(8)
+        self._quality_combo = self._make_combo(list(VIDEO_QUALITY_PRESETS), body)
+        self._quality_combo.setCurrentIndex(3)
+        self._quality_combo.currentIndexChanged.connect(
+            lambda _i: self.quality_pref_changed.emit(str(self._quality_combo.currentData()))
+        )
+        self._audio_qual_combo = self._make_combo(list(AUDIO_QUALITY_PRESETS), body)
+        self._audio_qual_combo.setCurrentIndex(1)
+        self._audio_qual_combo.currentIndexChanged.connect(
+            lambda _i: self.audio_quality_pref_changed.emit(str(self._audio_qual_combo.currentData()))
+        )
+        qual_row.addWidget(self._quality_combo, 1)
+        qual_row.addWidget(self._audio_qual_combo, 1)
+        layout.addLayout(qual_row)
 
         layout.addWidget(self._make_divider())
 
-        # 3. Usar modo Turbo quando disponível
-        turbo_row = QHBoxLayout()
-        turbo_row.setSpacing(12)
+        # 4. Padrão de nome & Cookies padrão
+        names_row = QHBoxLayout()
+        names_row.setSpacing(8)
+        left_col = QVBoxLayout()
+        left_col.setSpacing(6)
+        left_col.addWidget(self._make_label("Nome do arquivo"))
+        self._name_combo = self._make_combo(list(FILENAME_PRESETS), body)
+        self._name_combo.currentIndexChanged.connect(
+            lambda _i: self.filename_preset_changed.emit(str(self._name_combo.currentData()))
+        )
+        left_col.addWidget(self._name_combo)
 
+        right_col = QVBoxLayout()
+        right_col.setSpacing(6)
+        right_col.addWidget(self._make_label("Cookies padrão"))
+        self._cookies_combo = self._make_combo(list(COOKIES_PRESETS), body)
+        self._cookies_combo.currentIndexChanged.connect(
+            lambda _i: self.default_cookies_changed.emit(str(self._cookies_combo.currentData()))
+        )
+        right_col.addWidget(self._cookies_combo)
+
+        names_row.addLayout(left_col, 1)
+        names_row.addLayout(right_col, 1)
+        layout.addLayout(names_row)
+
+        layout.addWidget(self._make_divider())
+
+        # 5. Turbo + Tray toggles
+        turbo_row = QHBoxLayout()
         turbo_text = QVBoxLayout()
         turbo_text.setSpacing(2)
         turbo_text.addWidget(self._make_label("Usar modo Turbo quando disponível"))
-
-        self._turbo_desc = QLabel("Acelera downloads com múltiplas conexões via aria2c.", self)
+        self._turbo_desc = QLabel("Acelera downloads com múltiplas conexões via aria2c.", body)
         turbo_text.addWidget(self._turbo_desc)
-
         turbo_row.addLayout(turbo_text, 1)
-
-        self._turbo_toggle = ToggleSwitch(checked=True, parent=self)
+        self._turbo_toggle = ToggleSwitch(checked=True, parent=body)
         self._turbo_toggle.toggled.connect(self._on_turbo_toggled)
         turbo_row.addWidget(self._turbo_toggle, 0, Qt.AlignmentFlag.AlignVCenter)
-
         layout.addLayout(turbo_row)
 
-        # Inline warning shown when Turbo is enabled without aria2c installed
-        self._turbo_warn = QFrame(self)
+        self._turbo_warn = QFrame(body)
         self._turbo_warn.setObjectName("TurboWarn")
         warn_layout = QHBoxLayout(self._turbo_warn)
         warn_layout.setContentsMargins(10, 7, 10, 7)
         warn_layout.setSpacing(8)
-
-        self._turbo_warn_lbl = QLabel(
-            "aria2 não instalado. Instale para usar o Modo Turbo.", self._turbo_warn
-        )
+        self._turbo_warn_lbl = QLabel("aria2 não instalado. Instale para usar o Modo Turbo.", self._turbo_warn)
         self._turbo_warn_lbl.setWordWrap(True)
         warn_layout.addWidget(self._turbo_warn_lbl, 1)
-
         self._install_aria_btn = QPushButton("Instalar aria2", self._turbo_warn)
         self._install_aria_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._install_aria_btn.setFixedHeight(24)
         self._install_aria_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._install_aria_btn.clicked.connect(self.install_aria2_requested.emit)
         warn_layout.addWidget(self._install_aria_btn)
-
         self._turbo_warn.hide()
         layout.addWidget(self._turbo_warn)
 
+        tray_row = QHBoxLayout()
+        tray_row.addWidget(self._make_label("Minimizar para a bandeja ao fechar"), 1)
+        self._tray_toggle = ToggleSwitch(checked=True, parent=body)
+        self._tray_toggle.toggled.connect(self.minimize_to_tray_changed.emit)
+        tray_row.addWidget(self._tray_toggle, 0, Qt.AlignmentFlag.AlignVCenter)
+        layout.addLayout(tray_row)
+
+        layout.addWidget(self._make_divider())
+
+        # 6. Native desktop registration
+        sys_row = QHBoxLayout()
+        sys_row.setSpacing(8)
+        sys_row.addWidget(self._make_label("Integração com o sistema"), 1)
+        self._reg_btn = QPushButton("Registrar app", body)
+        self._unreg_btn = QPushButton("Remover", body)
+        for btn in (self._reg_btn, self._unreg_btn):
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setFixedHeight(26)
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._reg_btn.clicked.connect(self._on_register_native)
+        self._unreg_btn.clicked.connect(self._on_unregister_native)
+        sys_row.addWidget(self._reg_btn)
+        sys_row.addWidget(self._unreg_btn)
+        layout.addLayout(sys_row)
+
+        self._sys_feedback = QLabel("", body)
+        self._sys_feedback.hide()
+        layout.addWidget(self._sys_feedback)
+
         layout.addStretch(1)
+        scroll.setWidget(body)
+        root.addWidget(scroll)
 
         theme_manager.theme_changed.connect(self.apply_theme)
         self.apply_theme(theme_manager.current)
-
-    def apply_theme(self, pal: ThemePalette) -> None:
-        for lbl in self._labels:
-            lbl.setStyleSheet(
-                f"color: {pal.text}; font-size: 12px; font-weight: 500; background: transparent;"
-            )
-        for div in self._dividers:
-            div.setStyleSheet(f"background: {pal.divider}; border: none;")
-        self._turbo_desc.setStyleSheet(
-            f"color: {pal.text_subtle}; font-size: 11px; background: transparent;"
-        )
-        self._turbo_warn.setStyleSheet(
-            f"QFrame#TurboWarn {{ background: {pal.surface_alt}; border: 1px solid #F5A623;"
-            "  border-radius: 8px; }"
-        )
-        self._turbo_warn_lbl.setStyleSheet(
-            "color: #F5A623; font-size: 11px; background: transparent;"
-        )
-        self._install_aria_btn.setStyleSheet(
-            f"QPushButton {{ background: #F5A623; color: #000000; border: none;"
-            "  border-radius: 6px; padding: 0 10px; font-size: 11px; font-weight: 600; }"
-            "QPushButton:hover { background: #FFB73B; }"
-        )
-        self._path_edit.setStyleSheet(
-            f"QLineEdit {{ background: {pal.surface_alt}; color: {pal.text};"
-            f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 10px; font-size: 12px; }}"
-        )
-        self._quality_combo.setStyleSheet(
-            f"QComboBox {{ background: {pal.surface_alt}; color: {pal.text};"
-            f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 10px; font-size: 12px; }}"
-            f"QComboBox:hover {{ border-color: {pal.border_strong}; }}"
-            "QComboBox::drop-down { border: none; width: 24px; }"
-            f"QComboBox QAbstractItemView {{ background: {pal.surface}; color: {pal.text};"
-            f"  border: 1px solid {pal.border}; selection-background-color: {pal.surface_hover};"
-            f"  selection-color: {pal.text}; outline: none; }}"
-        )
 
     @property
     def download_dir(self) -> Path:
         return self._download_dir
 
     @property
-    def quality_preference(self) -> str:
-        return str(self._quality_combo.currentData())
-
-    @property
     def turbo_enabled(self) -> bool:
         return self._turbo_toggle.isChecked()
 
-    def apply_saved(self, download_dir: str, quality_pref: str, turbo_enabled: bool) -> None:
-        if download_dir:
-            self._download_dir = Path(download_dir)
+    def apply_saved(self, cfg: AppConfig) -> None:
+        if cfg.download_dir:
+            self._download_dir = Path(cfg.download_dir)
             self._path_edit.setText(str(self._download_dir))
             self._path_edit.setToolTip(str(self._download_dir))
+        self._set_combo(self._mode_combo, cfg.default_mode)
+        self._set_combo(self._vfmt_combo, cfg.default_video_format)
+        self._set_combo(self._afmt_combo, cfg.default_audio_format)
+        self._set_combo(self._quality_combo, cfg.quality_preference)
+        self._set_combo(self._audio_qual_combo, cfg.audio_quality_preference)
+        self._set_combo(self._name_combo, cfg.filename_preset)
+        self._set_combo(self._cookies_combo, cfg.default_cookies)
 
-        idx = self._quality_combo.findData(quality_pref)
-        if idx >= 0:
-            self._quality_combo.blockSignals(True)
-            self._quality_combo.setCurrentIndex(idx)
-            self._quality_combo.blockSignals(False)
-
-        self._turbo_toggle.blockSignals(True)
-        self._turbo_toggle.setChecked(turbo_enabled)
-        self._turbo_toggle.blockSignals(False)
+        for toggle, val in ((self._turbo_toggle, cfg.turbo_enabled), (self._tray_toggle, cfg.minimize_to_tray)):
+            toggle.blockSignals(True)
+            toggle.setChecked(val)
+            toggle.blockSignals(False)
         self._sync_turbo_warning()
 
     def set_aria2_available(self, available: bool) -> None:
         self._aria2_available = available
         self._sync_turbo_warning()
 
-    def _on_turbo_toggled(self, checked: bool) -> None:
-        self._sync_turbo_warning()
-        self.turbo_changed.emit(checked)
+    def apply_theme(self, pal: ThemePalette) -> None:
+        for lbl in self._labels:
+            lbl.setStyleSheet(f"color: {pal.text}; font-size: 12px; font-weight: 500; background: transparent;")
+        for div in self._dividers:
+            div.setStyleSheet(f"background: {pal.divider}; border: none;")
+        self._turbo_desc.setStyleSheet(f"color: {pal.text_subtle}; font-size: 11px; background: transparent;")
+        self._sys_feedback.setStyleSheet(f"color: {pal.text_muted}; font-size: 11px; background: transparent;")
+        self._path_edit.setStyleSheet(
+            f"QLineEdit {{ background: {pal.surface_alt}; color: {pal.text};"
+            f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 10px; font-size: 12px; }}"
+        )
+        combo_style = (
+            f"QComboBox {{ background: {pal.surface_alt}; color: {pal.text};"
+            f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 10px; font-size: 12px; }}"
+            f"QComboBox:hover {{ border-color: {pal.border_strong}; }}"
+            "QComboBox::drop-down { border: none; width: 20px; }"
+            f"QComboBox QAbstractItemView {{ background: {pal.surface}; color: {pal.text};"
+            f"  border: 1px solid {pal.border}; selection-background-color: {pal.surface_hover};"
+            f"  selection-color: {pal.text}; outline: none; }}"
+        )
+        for combo in self._combos:
+            combo.setStyleSheet(combo_style)
+        btn_style = (
+            f"QPushButton {{ background: {pal.surface_alt}; color: {pal.text_muted};"
+            f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 10px; font-size: 11px; }}"
+            f"QPushButton:hover {{ color: {pal.text}; border-color: {pal.border_strong}; background: {pal.surface_hover}; }}"
+        )
+        self._reg_btn.setStyleSheet(btn_style)
+        self._unreg_btn.setStyleSheet(btn_style)
+        self._turbo_warn.setStyleSheet(
+            f"QFrame#TurboWarn {{ background: {pal.surface_alt}; border: 1px solid #F5A623; border-radius: 8px; }}"
+        )
+        self._turbo_warn_lbl.setStyleSheet("color: #F5A623; font-size: 11px; background: transparent;")
+        self._install_aria_btn.setStyleSheet(
+            "QPushButton { background: #F5A623; color: #000000; border: none;"
+            "  border-radius: 6px; padding: 0 10px; font-size: 11px; font-weight: 600; }"
+            "QPushButton:hover { background: #FFB73B; }"
+        )
 
-    def _sync_turbo_warning(self) -> None:
-        self._turbo_warn.setVisible(self._turbo_toggle.isChecked() and not self._aria2_available)
+    def _make_combo(self, items: list[tuple[str, str]], parent: QWidget) -> QComboBox:
+        combo = QComboBox(parent)
+        combo.setFixedHeight(32)
+        combo.setCursor(Qt.CursorShape.PointingHandCursor)
+        for code, text in items:
+            combo.addItem(text, code)
+        self._combos.append(combo)
+        return combo
+
+    def _set_combo(self, combo: QComboBox, value: str) -> None:
+        idx = combo.findData(value)
+        if idx >= 0:
+            combo.blockSignals(True)
+            combo.setCurrentIndex(idx)
+            combo.blockSignals(False)
 
     def _make_label(self, text: str) -> QLabel:
         lbl = QLabel(text, self)
@@ -250,17 +350,26 @@ class GeneralSettingsTab(QWidget):
         return line
 
     def _pick_folder(self) -> None:
-        chosen = QFileDialog.getExistingDirectory(
-            self,
-            "Escolher pasta de destino",
-            str(self._download_dir),
-        )
-        if not chosen:
-            return
-        self._download_dir = Path(chosen)
-        self._path_edit.setText(str(self._download_dir))
-        self._path_edit.setToolTip(str(self._download_dir))
-        self.download_dir_changed.emit(self._download_dir)
+        chosen = QFileDialog.getExistingDirectory(self, "Escolher pasta de destino", str(self._download_dir))
+        if chosen:
+            self._download_dir = Path(chosen)
+            self._path_edit.setText(str(self._download_dir))
+            self._path_edit.setToolTip(str(self._download_dir))
+            self.download_dir_changed.emit(self._download_dir)
 
-    def _on_quality_changed(self, _index: int) -> None:
-        self.quality_pref_changed.emit(self.quality_preference)
+    def _on_turbo_toggled(self, checked: bool) -> None:
+        self._sync_turbo_warning()
+        self.turbo_changed.emit(checked)
+
+    def _sync_turbo_warning(self) -> None:
+        self._turbo_warn.setVisible(self._turbo_toggle.isChecked() and not self._aria2_available)
+
+    def _on_register_native(self) -> None:
+        items = install_native_app()
+        self._sys_feedback.setText(f"Registrado no sistema ({len(items)} itens)." if items else "Falha ao registrar.")
+        self._sys_feedback.show()
+
+    def _on_unregister_native(self) -> None:
+        removed = uninstall_native_app()
+        self._sys_feedback.setText(f"Removido ({len(removed)} itens)." if removed else "Nenhum registro encontrado.")
+        self._sys_feedback.show()
