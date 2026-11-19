@@ -39,7 +39,8 @@ class TestCommandBuilder(unittest.TestCase):
             turbo_enabled=True,
         )
         argv, _env = build_command(req, _fake_deps(with_aria2=True))
-        self.assertIn("bv*[height<=1080]+ba/b[height<=1080]/best", argv)
+        self.assertIn("bv*+ba/b/best", argv)
+        self.assertIn("res:1080,ext:mp4:m4a", argv)
         self.assertIn("--merge-output-format", argv)
         self.assertIn("mp4", argv)
         self.assertIn("http,https:aria2c", argv)
@@ -140,7 +141,7 @@ class TestCommandBuilder(unittest.TestCase):
         self.assertIn("--sponsorblock-remove", argv)
         self.assertIn("--yes-playlist", argv)
         self.assertIn("1-3", argv)
-        self.assertIn("vcodec:h264,acodec:aac,ext:mp4:m4a", argv)
+        self.assertIn("res:720,vcodec:h264,acodec:aac,ext:mp4:m4a", argv)
         self.assertIn("--limit-rate", argv)
         self.assertIn("5M", argv)
 

@@ -69,25 +69,30 @@ def _format_selector(req: DownloadRequest) -> list[str]:
         "2160p": 2160,
     }
     max_h = height_map.get(quality)
-    if max_h:
-        fmt_expr = f"bv*[height<={max_h}]+ba/b[height<={max_h}]/best"
-    else:
-        fmt_expr = "bv*+ba/best"
+    fmt_expr = "bv*+ba/b/best"
 
     if fmt == "mov":
         args = ["-f", fmt_expr, "--merge-output-format", "mp4", "--remux-video", "mov"]
     else:
         args = ["-f", fmt_expr, "--merge-output-format", fmt]
 
+    sort_parts: list[str] = []
+    if max_h:
+        # `res:N` in yt-dlp matches min(width, height) <= N (works for both 16:9 and 9:16)
+        sort_parts.append(f"res:{max_h}")
+
     preset = req.advanced.codec_preset
     if preset == "compat":
-        args += ["-S", "vcodec:h264,acodec:aac,ext:mp4:m4a"]
+        sort_parts.append("vcodec:h264,acodec:aac,ext:mp4:m4a")
     elif preset == "compact":
-        args += ["-S", "vcodec:av01,vcodec:vp9,acodec:opus"]
+        sort_parts.append("vcodec:av01,vcodec:vp9,acodec:opus")
     elif fmt in ("mp4", "mov"):
-        args += ["-S", "ext:mp4:m4a"]
+        sort_parts.append("ext:mp4:m4a")
     elif fmt == "webm":
-        args += ["-S", "ext:webm"]
+        sort_parts.append("ext:webm")
+
+    if sort_parts:
+        args += ["-S", ",".join(sort_parts)]
     return args
 
 
