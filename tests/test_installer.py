@@ -29,13 +29,13 @@ class TestNativeInstaller(unittest.TestCase):
             ), mock.patch("shutil.which", return_value=None):
                 installed = _install_linux(Path("/usr/bin/python3"))
                 desktop = tmp_path / "share" / "applications" / "hoard.desktop"
-                png = tmp_path / "share" / "icons" / "hicolor" / "256x256" / "apps" / "hoard.png"
-                svg = tmp_path / "share" / "icons" / "hicolor" / "scalable" / "apps" / "hoard.svg"
+                png_256 = tmp_path / "share" / "icons" / "hicolor" / "256x256" / "apps" / "hoard.png"
+                png_512 = tmp_path / "share" / "icons" / "hicolor" / "512x512" / "apps" / "hoard.png"
                 launcher = tmp_path / ".local" / "bin" / "hoard"
                 self.assertIn(desktop, installed)
                 self.assertTrue(desktop.is_file())
-                self.assertTrue(png.is_file())
-                self.assertTrue(svg.is_file())
+                self.assertTrue(png_256.is_file())
+                self.assertTrue(png_512.is_file())
                 self.assertTrue(launcher.is_file())
 
     def test_macos_install_writes_app_bundle_in_temp_home(self) -> None:

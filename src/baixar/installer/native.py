@@ -44,26 +44,25 @@ def _linux_desktop_entry(exec_cmd: str, icon_name: str = "hoard") -> str:
 def _install_linux(python_exe: Path) -> list[Path]:
     data_home = _xdg_data_home()
     apps_dir = data_home / "applications"
-    icon_png_dir = data_home / "icons" / "hicolor" / "256x256" / "apps"
-    icon_svg_dir = data_home / "icons" / "hicolor" / "scalable" / "apps"
+    icon_256_dir = data_home / "icons" / "hicolor" / "256x256" / "apps"
+    icon_512_dir = data_home / "icons" / "hicolor" / "512x512" / "apps"
+    stale_svg = data_home / "icons" / "hicolor" / "scalable" / "apps" / "hoard.svg"
     bin_dir = Path.home() / ".local" / "bin"
 
-    for d in (apps_dir, icon_png_dir, icon_svg_dir, bin_dir):
+    for d in (apps_dir, icon_256_dir, icon_512_dir, bin_dir):
         d.mkdir(parents=True, exist_ok=True)
+
+    if stale_svg.exists():
+        stale_svg.unlink()
 
     installed: list[Path] = []
 
     png_src = icon_path("app-icon-3d.png")
     if png_src.is_file():
-        png_dst = icon_png_dir / "hoard.png"
-        shutil.copy2(png_src, png_dst)
-        installed.append(png_dst)
-
-    svg_src = icon_path("app-icon-3d.svg")
-    if svg_src.is_file():
-        svg_dst = icon_svg_dir / "hoard.svg"
-        shutil.copy2(svg_src, svg_dst)
-        installed.append(svg_dst)
+        for icon_dir in (icon_256_dir, icon_512_dir):
+            png_dst = icon_dir / "hoard.png"
+            shutil.copy2(png_src, png_dst)
+            installed.append(png_dst)
 
     launcher = bin_dir / "hoard"
     launcher.write_text(
@@ -79,6 +78,14 @@ def _install_linux(python_exe: Path) -> list[Path]:
         encoding="utf-8",
     )
     installed.append(desktop_file)
+
+    # Clear KDE icon cache if present so dock/KRunner pick up the new transparent PNG
+    kde_cache = Path.home() / ".cache" / "icon-cache.kcache"
+    if kde_cache.is_file():
+        try:
+            kde_cache.unlink()
+        except OSError:
+            pass
 
     # Refresh desktop/icon/KDE KRunner caches when available (best-effort)
     for cmd in (
