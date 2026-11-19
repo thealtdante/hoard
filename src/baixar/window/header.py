@@ -2,47 +2,16 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QRectF, Qt
-from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPainterPath, QPaintEvent, QPen, QPixmap
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QSizePolicy, QWidget
 
-from baixar.assets import icon_path
 from baixar.theme import ThemePalette, theme_manager
 from baixar.window.controls import WindowControls
 
 
-class _AppLogoIcon(QWidget):
-    """Theme-inverted Hoard badge icon (dark bg on light theme, light bg on dark theme)."""
-
-    SIZE = 20
-    RADIUS = 5.0
-
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.setFixedSize(self.SIZE, self.SIZE)
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self._dark_pm = QPixmap(str(icon_path("app-icon-dark-bg.png")))
-        self._light_pm = QPixmap(str(icon_path("app-icon-light-bg.png")))
-
-    def paintEvent(self, event: QPaintEvent) -> None:
-        del event
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
-
-        pm = self._dark_pm if theme_manager.current.is_light else self._light_pm
-        if pm.isNull():
-            return
-
-        rect = QRectF(0.0, 0.0, float(self.SIZE), float(self.SIZE))
-        clip = QPainterPath()
-        clip.addRoundedRect(rect, self.RADIUS, self.RADIUS)
-        painter.setClipPath(clip)
-        painter.drawPixmap(rect.toRect(), pm)
-
-
 class WindowHeader(QWidget):
-    """Slim dark header bar with logo on left, centered title, and controls."""
+    """Slim header bar with drag, double-click maximize, and window controls."""
 
     HEIGHT = 34
     BORDER_COLOR = QColor("#181818")
@@ -70,8 +39,6 @@ class WindowHeader(QWidget):
         self.left_layout = QHBoxLayout(left_container)
         self.left_layout.setContentsMargins(0, 0, 0, 0)
         self.left_layout.setSpacing(8)
-        self._logo = _AppLogoIcon(left_container)
-        self.left_layout.addWidget(self._logo)
 
         right_container = QWidget(self)
         right_container.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
@@ -94,7 +61,6 @@ class WindowHeader(QWidget):
 
     def apply_theme(self, palette: ThemePalette) -> None:
         del palette
-        self._logo.update()
         self._controls.refresh()
         self.update()
 
