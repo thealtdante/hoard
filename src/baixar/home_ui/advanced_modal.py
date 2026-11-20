@@ -73,6 +73,8 @@ class AdvancedModal(QWidget):
         # Scrollable form body
         self._scroll = QScrollArea(self._card)
         self._scroll.setWidgetResizable(True)
+        self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._scroll.setFrameShape(QFrame.Shape.NoFrame)
         self._form = AdvancedForm(self._scroll)
         self._scroll.setWidget(self._form)

@@ -94,13 +94,14 @@ class GeneralSettingsTab(QWidget):
         scroll = QScrollArea(self)
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
 
         body = QWidget(scroll)
         body.setStyleSheet("background: transparent;")
         layout = QVBoxLayout(body)
-        layout.setContentsMargins(0, 0, 6, 4)
+        layout.setContentsMargins(0, 0, 0, 4)
         layout.setSpacing(14)
 
         # 1. Salvar em
