@@ -68,7 +68,7 @@ class SettingsModal(QWidget):
         # Left sidebar navigation
         self._sidebar = QFrame(self._card)
         self._sidebar.setObjectName("SettingsSidebar")
-        self._sidebar.setFixedWidth(148)
+        self._sidebar.setFixedWidth(132)
         sidebar = self._sidebar
         side_layout = QVBoxLayout(sidebar)
         side_layout.setContentsMargins(10, 14, 10, 14)
@@ -200,10 +200,10 @@ class SettingsModal(QWidget):
     def _sync_size(self) -> None:
         rect = self._host.rect()
         self.setGeometry(rect)
-        max_w = max(360, rect.width() - 48)
-        max_h = max(320, rect.height() - 48)
-        card_w = min(max_w, max(480, min(820, int(rect.width() * 0.80))))
-        card_h = min(max_h, max(360, min(560, int(rect.height() * 0.72))))
+        max_w = max(360, rect.width() - 36)
+        max_h = max(320, rect.height() - 36)
+        card_w = min(max_w, max(480, min(780, int(rect.width() * 0.88))))
+        card_h = min(max_h, max(400, min(580, int(rect.height() * 0.80))))
         self._card.setFixedSize(card_w, card_h)
 
     def open_modal(self) -> None:

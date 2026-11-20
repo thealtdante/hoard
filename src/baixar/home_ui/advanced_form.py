@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
-    QComboBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -16,7 +15,7 @@ from PySide6.QtWidgets import (
 from baixar.deps import DepResult
 from baixar.home_ui.advanced_state import AdvancedOptions
 from baixar.home_ui.clip_picker import ClipPicker
-from baixar.settings_ui import FolderIconButton, ToggleSwitch
+from baixar.settings_ui import FolderIconButton, SelectBox, ToggleSwitch
 from baixar.theme import ThemePalette, theme_manager
 
 _COOKIES_OPTIONS: tuple[tuple[str, str], ...] = (
@@ -82,7 +81,7 @@ class AdvancedForm(QWidget):
         )
         combo_style = (
             f"QComboBox {{ background: {pal.surface_alt}; color: {pal.text};"
-            f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 10px; font-size: 12px; }}"
+            f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 26px 0 10px; font-size: 12px; }}"
             f"QComboBox:hover {{ border-color: {pal.border_strong}; }}"
             "QComboBox::drop-down { border: none; width: 22px; }"
             f"QComboBox QAbstractItemView {{ background: {pal.surface}; color: {pal.text};"
@@ -123,7 +122,7 @@ class AdvancedForm(QWidget):
 
     def _build_cookies_section(self) -> None:
         self._form.addWidget(self._section_label("ACESSO (COOKIES DO NAVEGADOR)"))
-        self._cookies_combo = QComboBox(self)
+        self._cookies_combo = SelectBox(self)
         self._cookies_combo.setFixedHeight(32)
         for code, text in _COOKIES_OPTIONS:
             self._cookies_combo.addItem(text, code)
@@ -164,7 +163,7 @@ class AdvancedForm(QWidget):
         sub_row = QHBoxLayout()
         sub_row.addWidget(self._row_label("Baixar legendas"))
         sub_row.addStretch(1)
-        self._sub_lang_combo = QComboBox(self)
+        self._sub_lang_combo = SelectBox(self)
         self._sub_lang_combo.setFixedHeight(28)
         for code, text in _SUB_LANGS:
             self._sub_lang_combo.addItem(text, code)
@@ -192,7 +191,7 @@ class AdvancedForm(QWidget):
         self._form.addWidget(self._section_label("PLAYLIST"))
         row = QHBoxLayout()
         row.setSpacing(8)
-        self._playlist_combo = QComboBox(self)
+        self._playlist_combo = SelectBox(self)
         self._playlist_combo.setFixedHeight(32)
         self._playlist_combo.addItem("Apenas este vídeo", "single")
         self._playlist_combo.addItem("Playlist inteira", "all")
@@ -207,7 +206,7 @@ class AdvancedForm(QWidget):
 
     def _build_codec_section(self) -> None:
         self._form.addWidget(self._section_label("COMPATIBILIDADE / CODEC"))
-        self._codec_combo = QComboBox(self)
+        self._codec_combo = SelectBox(self)
         self._codec_combo.setFixedHeight(32)
         for code, text in _CODEC_PRESETS:
             self._codec_combo.addItem(text, code)
@@ -233,7 +232,7 @@ class AdvancedForm(QWidget):
         if path:
             self._cookie_file_edit.setText(path)
 
-    def _set_combo(self, combo: QComboBox, value: str) -> None:
+    def _set_combo(self, combo: SelectBox, value: str) -> None:
         idx = combo.findData(value)
         if idx >= 0:
             combo.setCurrentIndex(idx)

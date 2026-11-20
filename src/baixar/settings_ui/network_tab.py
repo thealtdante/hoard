@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QComboBox, QFrame, QLabel, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QFrame, QLabel, QLineEdit, QVBoxLayout, QWidget
 
+from baixar.settings_ui.widgets import SelectBox
 from baixar.theme import ThemePalette, theme_manager
 
 RATE_LIMIT_PRESETS: tuple[tuple[str, str], ...] = (
@@ -35,9 +36,8 @@ class NetworkSettingsTab(QWidget):
         rate_block = QVBoxLayout()
         rate_block.setSpacing(6)
         rate_block.addWidget(self._make_label("Limite de velocidade"))
-        self._rate_combo = QComboBox(self)
+        self._rate_combo = SelectBox(self)
         self._rate_combo.setFixedHeight(32)
-        self._rate_combo.setCursor(Qt.CursorShape.PointingHandCursor)
         for code, text in RATE_LIMIT_PRESETS:
             self._rate_combo.addItem(text, code)
         self._rate_combo.currentIndexChanged.connect(
@@ -119,7 +119,7 @@ class NetworkSettingsTab(QWidget):
         )
         self._rate_combo.setStyleSheet(
             f"QComboBox {{ background: {pal.surface_alt}; color: {pal.text};"
-            f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 10px; font-size: 12px; }}"
+            f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 26px 0 10px; font-size: 12px; }}"
             f"QComboBox:hover {{ border-color: {pal.border_strong}; }}"
             "QComboBox::drop-down { border: none; width: 24px; }"
             f"QComboBox QAbstractItemView {{ background: {pal.surface}; color: {pal.text};"

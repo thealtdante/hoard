@@ -6,7 +6,6 @@ from pathlib import Path
 
 from PySide6.QtCore import QStandardPaths, Qt, Signal
 from PySide6.QtWidgets import (
-    QComboBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -20,7 +19,7 @@ from PySide6.QtWidgets import (
 
 from baixar.config import AppConfig
 from baixar.installer import install_native_app, uninstall_native_app
-from baixar.settings_ui.widgets import FolderIconButton, ToggleSwitch
+from baixar.settings_ui.widgets import FolderIconButton, SelectBox, ToggleSwitch
 from baixar.theme import ThemePalette, theme_manager
 
 VIDEO_QUALITY_PRESETS: tuple[tuple[str, str], ...] = (
@@ -85,8 +84,9 @@ class GeneralSettingsTab(QWidget):
         self._download_dir = default_downloads_dir()
         self._aria2_available = False
         self._labels: list[QLabel] = []
+        self._sublabels: list[QLabel] = []
         self._dividers: list[QFrame] = []
-        self._combos: list[QComboBox] = []
+        self._combos: list[SelectBox] = []
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -119,7 +119,7 @@ class GeneralSettingsTab(QWidget):
         layout.addWidget(self._make_divider())
 
         # 2. Modo & Formatos padrão ao abrir
-        layout.addWidget(self._make_label("Padrão ao abrir (Modo e Formato)"))
+        layout.addWidget(self._make_label("Padrão ao abrir"))
         fmt_row = QHBoxLayout()
         fmt_row.setSpacing(8)
         self._mode_combo = self._make_combo([("video", "Vídeo"), ("audio", "Áudio")], body)
@@ -134,13 +134,13 @@ class GeneralSettingsTab(QWidget):
         self._afmt_combo.currentIndexChanged.connect(
             lambda _i: self.default_format_changed.emit("audio", str(self._afmt_combo.currentData()))
         )
-        fmt_row.addWidget(self._mode_combo, 1)
-        fmt_row.addWidget(self._vfmt_combo, 1)
-        fmt_row.addWidget(self._afmt_combo, 1)
+        fmt_row.addLayout(self._labeled_col("Modo", self._mode_combo, body), 1)
+        fmt_row.addLayout(self._labeled_col("Vídeo", self._vfmt_combo, body), 1)
+        fmt_row.addLayout(self._labeled_col("Áudio", self._afmt_combo, body), 1)
         layout.addLayout(fmt_row)
 
         # 3. Qualidade padrão (Vídeo & Música)
-        layout.addWidget(self._make_label("Qualidade padrão (Vídeo e Música)"))
+        layout.addWidget(self._make_label("Qualidade padrão"))
         qual_row = QHBoxLayout()
         qual_row.setSpacing(8)
         self._quality_combo = self._make_combo(list(VIDEO_QUALITY_PRESETS), body)
@@ -153,8 +153,8 @@ class GeneralSettingsTab(QWidget):
         self._audio_qual_combo.currentIndexChanged.connect(
             lambda _i: self.audio_quality_pref_changed.emit(str(self._audio_qual_combo.currentData()))
         )
-        qual_row.addWidget(self._quality_combo, 1)
-        qual_row.addWidget(self._audio_qual_combo, 1)
+        qual_row.addLayout(self._labeled_col("Vídeo", self._quality_combo, body), 1)
+        qual_row.addLayout(self._labeled_col("Música", self._audio_qual_combo, body), 1)
         layout.addLayout(qual_row)
 
         layout.addWidget(self._make_divider())
@@ -286,6 +286,8 @@ class GeneralSettingsTab(QWidget):
     def apply_theme(self, pal: ThemePalette) -> None:
         for lbl in self._labels:
             lbl.setStyleSheet(f"color: {pal.text}; font-size: 12px; font-weight: 500; background: transparent;")
+        for sub in self._sublabels:
+            sub.setStyleSheet(f"color: {pal.text_subtle}; font-size: 10px; background: transparent;")
         for div in self._dividers:
             div.setStyleSheet(f"background: {pal.divider}; border: none;")
         self._turbo_desc.setStyleSheet(f"color: {pal.text_subtle}; font-size: 11px; background: transparent;")
@@ -296,9 +298,9 @@ class GeneralSettingsTab(QWidget):
         )
         combo_style = (
             f"QComboBox {{ background: {pal.surface_alt}; color: {pal.text};"
-            f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 10px; font-size: 12px; }}"
+            f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 26px 0 10px; font-size: 12px; }}"
             f"QComboBox:hover {{ border-color: {pal.border_strong}; }}"
-            "QComboBox::drop-down { border: none; width: 20px; }"
+            "QComboBox::drop-down { border: none; width: 24px; }"
             f"QComboBox QAbstractItemView {{ background: {pal.surface}; color: {pal.text};"
             f"  border: 1px solid {pal.border}; selection-background-color: {pal.surface_hover};"
             f"  selection-color: {pal.text}; outline: none; }}"
@@ -322,16 +324,24 @@ class GeneralSettingsTab(QWidget):
             "QPushButton:hover { background: #FFB73B; }"
         )
 
-    def _make_combo(self, items: list[tuple[str, str]], parent: QWidget) -> QComboBox:
-        combo = QComboBox(parent)
+    def _labeled_col(self, sub_text: str, widget: QWidget, parent: QWidget) -> QVBoxLayout:
+        col = QVBoxLayout()
+        col.setSpacing(4)
+        sub = QLabel(sub_text, parent)
+        self._sublabels.append(sub)
+        col.addWidget(sub)
+        col.addWidget(widget)
+        return col
+
+    def _make_combo(self, items: list[tuple[str, str]], parent: QWidget) -> SelectBox:
+        combo = SelectBox(parent)
         combo.setFixedHeight(32)
-        combo.setCursor(Qt.CursorShape.PointingHandCursor)
         for code, text in items:
             combo.addItem(text, code)
         self._combos.append(combo)
         return combo
 
-    def _set_combo(self, combo: QComboBox, value: str) -> None:
+    def _set_combo(self, combo: SelectBox, value: str) -> None:
         idx = combo.findData(value)
         if idx >= 0:
             combo.blockSignals(True)
