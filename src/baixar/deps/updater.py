@@ -61,11 +61,11 @@ def update_yt_dlp(
     bin_dir = managed_bin_dir()
     yt_spec = next(s for s in DEPENDENCY_SPECS if s.key == "yt-dlp")
 
-    if current_dep and current_dep.source == "python":
+    if current_dep and current_dep.source.startswith("python"):
         if on_progress:
             on_progress(35)
         proc = subprocess.run(
-            [sys.executable, "-m", "pip", "install", "--quiet", "--upgrade", "yt-dlp"],
+            [sys.executable, "-m", "pip", "install", "--quiet", "--upgrade", "yt-dlp[curl-cffi]"],
             capture_output=True,
             text=True,
             check=False,

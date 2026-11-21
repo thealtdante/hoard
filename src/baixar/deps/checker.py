@@ -80,11 +80,30 @@ def _check_binary_dep(spec: DepSpec, binary_name: str, args: tuple[str, ...], bi
 
 
 def _check_yt_dlp(spec: DepSpec, bin_dir: Path) -> DepResult:
+    has_py_ytdlp = importlib.util.find_spec("yt_dlp") is not None
+    has_cffi = importlib.util.find_spec("curl_cffi") is not None
+
+    # Prefer Python yt-dlp + curl_cffi when available so browser impersonation works
+    if has_py_ytdlp and has_cffi:
+        try:
+            ver = importlib.metadata.version("yt-dlp")
+        except importlib.metadata.PackageNotFoundError:
+            ver = "ok"
+        return DepResult(
+            key=spec.key,
+            label=spec.label,
+            status=DepStatus.OK,
+            required=spec.required,
+            version=ver,
+            source="python+cffi",
+            detail=f"{ver} · python+cffi",
+        )
+
     result = _check_binary_dep(spec, "yt-dlp", ("--version",), bin_dir)
     if result.status == DepStatus.OK:
         return result
 
-    if importlib.util.find_spec("yt_dlp") is not None:
+    if has_py_ytdlp:
         try:
             ver = importlib.metadata.version("yt-dlp")
         except importlib.metadata.PackageNotFoundError:

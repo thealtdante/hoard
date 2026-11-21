@@ -19,8 +19,11 @@ _KNOWN_JS_RUNTIMES = ("deno", "node", "bun", "qjs")
 
 def _resolve_yt_dlp_base(deps: dict[str, DepResult]) -> list[str]:
     hit = deps.get("yt-dlp")
-    if hit and hit.status == DepStatus.OK and hit.path is not None:
-        return [str(hit.path)]
+    if hit and hit.status == DepStatus.OK:
+        if hit.path is not None:
+            return [str(hit.path)]
+        if hit.source.startswith("python"):
+            return [sys.executable, "-m", "yt_dlp"]
     path, _ = find_binary("yt-dlp")
     if path is not None:
         return [str(path)]
