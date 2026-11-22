@@ -45,6 +45,7 @@ class SettingsModal(QWidget):
         self._host = host
         self._host.installEventFilter(self)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setCursor(Qt.CursorShape.ArrowCursor)
         self.hide()
 
         outer = QVBoxLayout(self)

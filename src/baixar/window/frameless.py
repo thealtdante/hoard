@@ -63,6 +63,7 @@ class FramelessWindow(QWidget):
         self.body = QWidget(self)
         self.body.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.body.setMouseTracking(True)
+        self.body.setCursor(Qt.CursorShape.ArrowCursor)
         self.content_layout = QVBoxLayout(self.body)
         self.content_layout.setContentsMargins(0, 0, 0, 0)
         self.content_layout.setSpacing(0)
@@ -168,6 +169,10 @@ class FramelessWindow(QWidget):
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         self._drag_offset = None
         super().mouseReleaseEvent(event)
+
+    def leaveEvent(self, event: QEvent) -> None:
+        self.setCursor(Qt.CursorShape.ArrowCursor)
+        super().leaveEvent(event)
 
     def changeEvent(self, event: QEvent) -> None:
         if event.type() in (

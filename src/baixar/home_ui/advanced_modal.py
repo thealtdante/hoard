@@ -33,6 +33,7 @@ class AdvancedModal(QWidget):
         self._options = options
         self._host.installEventFilter(self)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setCursor(Qt.CursorShape.ArrowCursor)
         self.hide()
 
         outer = QVBoxLayout(self)
