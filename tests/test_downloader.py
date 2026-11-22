@@ -15,6 +15,7 @@ from baixar.downloader import (
     count_batch_links,
     parse_progress_line,
 )
+from baixar.downloader.postprocess_rescue import rescue_completed_media
 
 
 def _fake_deps(with_aria2: bool = True) -> dict[str, DepResult]:
@@ -218,6 +219,36 @@ class TestCommandBuilder(unittest.TestCase):
         self.assertIn("--proxy", argv)
         self.assertIn("http://127.0.0.1:8080", argv)
         self.assertGreater(_parse_ver_tuple("2026.12.01"), _parse_ver_tuple("2026.11.23"))
+
+    def test_hls_concurrency_timeout_and_rescue_completed_media(self) -> None:
+        turbo_req = DownloadRequest(
+            url="https://example.com/v",
+            mode="video",
+            fmt="MP4",
+            quality="best",
+            output_dir=Path("Downloads"),
+            turbo_enabled=True,
+        )
+        turbo_argv, _ = build_command(turbo_req, _fake_deps(with_aria2=True))
+        idx = turbo_argv.index("--concurrent-fragments")
+        self.assertEqual(turbo_argv[idx + 1], "12")
+        self.assertIn("--socket-timeout", turbo_argv)
+        self.assertIn("--fragment-retries", turbo_argv)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            job_temp = root / "temp"
+            out_dir = root / "out"
+            job_temp.mkdir()
+            media = job_temp / "Sample [123 best].mp4"
+            media.write_bytes(b"mp4data")
+            (job_temp / "Sample [123 best].mp4.part").write_bytes(b"partial")
+            (job_temp / "Sample [123 best].avif").write_bytes(b"avif")
+
+            rescued = rescue_completed_media(job_temp, out_dir, ffmpeg_path=None)
+            self.assertEqual(rescued, "Sample [123 best].mp4")
+            self.assertTrue((out_dir / "Sample [123 best].mp4").is_file())
+            self.assertFalse((out_dir / "Sample [123 best].avif").exists())
 
 
 class TestProgressParser(unittest.TestCase):

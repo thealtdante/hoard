@@ -21,6 +21,7 @@ from baixar.downloader.parser import (
     detect_batch_item,
     parse_progress_line,
 )
+from baixar.downloader.postprocess_rescue import rescue_completed_media
 from baixar.downloader.types import DownloadProgress, DownloadRequest, DownloadResult
 
 
@@ -137,6 +138,8 @@ class DownloadWorker(QThread):
 
         current_file = ""
         last_error = ""
+        in_thumb_pp = False
+        thumb_pp_failed = False
         batch_total = count_batch_links(self._request.batch_file) if self._request.batch_file else 0
         batch_idx = 0
 
@@ -145,8 +148,14 @@ class DownloadWorker(QThread):
             if self._cancelled:
                 break
             line = raw_line.strip()
+            if "[ThumbnailsConvertor]" in line or "[EmbedThumbnail]" in line:
+                in_thumb_pp = True
+            elif line.startswith("[") and "]" in line and not line.startswith("[debug]"):
+                in_thumb_pp = False
             if "ERROR:" in line:
                 last_error = line.split("ERROR:", 1)[1].strip()
+                if in_thumb_pp or "Error opening output files: Invalid argument" in last_error:
+                    thumb_pp_failed = True
 
             item_hit = detect_batch_item(line, batch_idx, batch_total)
             if item_hit is not None:
@@ -208,6 +217,30 @@ class DownloadWorker(QThread):
                     success=True,
                     output_dir=self._request.output_dir,
                     filename=current_file,
+                )
+            )
+        elif thumb_pp_failed:
+            ffmpeg_dep = self._deps.get("ffmpeg")
+            ffmpeg_path = ffmpeg_dep.path if ffmpeg_dep else None
+            rescued = rescue_completed_media(job_temp, self._request.output_dir, ffmpeg_path)
+            if rescued:
+                self.progress_changed.emit(
+                    DownloadProgress(percent=100.0, stage="Concluído", filename=rescued)
+                )
+                self.completed.emit(
+                    DownloadResult(
+                        success=True,
+                        output_dir=self._request.output_dir,
+                        filename=rescued,
+                    )
+                )
+                return
+            err = last_error or f"yt-dlp encerrou com código {code}."
+            self.completed.emit(
+                DownloadResult(
+                    success=False,
+                    output_dir=self._request.output_dir,
+                    error=err[:180],
                 )
             )
         elif self._request.batch_file is not None and current_file:

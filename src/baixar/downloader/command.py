@@ -147,13 +147,18 @@ def build_command(
 ) -> tuple[list[str], dict[str, str]]:
     """Build OS-agnostic yt-dlp argv and subprocess environment."""
     argv = _resolve_yt_dlp_base(deps)
+    concurrent_frags = "12" if req.turbo_enabled else "4"
     argv += [
         "--newline",
         "--progress",
         "--no-color",
         "--windows-filenames",
         "--concurrent-fragments",
-        "4",
+        concurrent_frags,
+        "--socket-timeout",
+        "15",
+        "--fragment-retries",
+        "10",
         "-P",
         f"home:{req.output_dir}",
         "-o",
