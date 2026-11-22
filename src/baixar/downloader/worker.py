@@ -19,6 +19,8 @@ from baixar.downloader.parser import (
     compute_clip_duration,
     count_batch_links,
     detect_batch_item,
+    format_batch_summary,
+    humanize_ytdlp_error,
     parse_progress_line,
 )
 from baixar.downloader.postprocess_rescue import rescue_completed_media
@@ -140,6 +142,8 @@ class DownloadWorker(QThread):
         last_error = ""
         in_thumb_pp = False
         thumb_pp_failed = False
+        batch_errors: list[str] = []
+        last_failed_idx = -1
         batch_total = count_batch_links(self._request.batch_file) if self._request.batch_file else 0
         batch_idx = 0
 
@@ -153,9 +157,16 @@ class DownloadWorker(QThread):
             elif line.startswith("[") and "]" in line and not line.startswith("[debug]"):
                 in_thumb_pp = False
             if "ERROR:" in line:
-                last_error = line.split("ERROR:", 1)[1].strip()
-                if in_thumb_pp or "Error opening output files: Invalid argument" in last_error:
+                err_body = line.split("ERROR:", 1)[1].strip()
+                if err_body.startswith("Preprocessing:"):
+                    # Non-fatal pre-download thumbnail conversion failure; download continues
+                    continue
+                last_error = err_body
+                if in_thumb_pp or "Error opening output files: Invalid argument" in err_body:
                     thumb_pp_failed = True
+                elif self._request.batch_file is not None and last_failed_idx != batch_idx:
+                    batch_errors.append(humanize_ytdlp_error(err_body))
+                    last_failed_idx = batch_idx
 
             item_hit = detect_batch_item(line, batch_idx, batch_total)
             if item_hit is not None:
@@ -209,6 +220,11 @@ class DownloadWorker(QThread):
             self._proc = None
 
         if code == 0:
+            summary = (
+                format_batch_summary(batch_total or batch_idx, batch_errors)
+                if self._request.batch_file is not None
+                else ""
+            )
             self.progress_changed.emit(
                 DownloadProgress(percent=100.0, stage="Concluído", filename=current_file)
             )
@@ -217,8 +233,37 @@ class DownloadWorker(QThread):
                     success=True,
                     output_dir=self._request.output_dir,
                     filename=current_file,
+                    summary=summary,
                 )
             )
+        elif self._request.batch_file is not None:
+            ffmpeg_dep = self._deps.get("ffmpeg")
+            ffmpeg_path = ffmpeg_dep.path if ffmpeg_dep else None
+            if thumb_pp_failed:
+                rescue_completed_media(job_temp, self._request.output_dir, ffmpeg_path)
+            total_eff = batch_total or batch_idx
+            summary = format_batch_summary(total_eff, batch_errors)
+            ok_count = max(0, total_eff - len(batch_errors))
+            if ok_count > 0 or current_file:
+                self.progress_changed.emit(
+                    DownloadProgress(percent=100.0, stage="Lote concluído", filename=current_file)
+                )
+                self.completed.emit(
+                    DownloadResult(
+                        success=True,
+                        output_dir=self._request.output_dir,
+                        filename=current_file,
+                        summary=summary,
+                    )
+                )
+            else:
+                self.completed.emit(
+                    DownloadResult(
+                        success=False,
+                        output_dir=self._request.output_dir,
+                        error=summary,
+                    )
+                )
         elif thumb_pp_failed:
             ffmpeg_dep = self._deps.get("ffmpeg")
             ffmpeg_path = ffmpeg_dep.path if ffmpeg_dep else None
@@ -241,18 +286,6 @@ class DownloadWorker(QThread):
                     success=False,
                     output_dir=self._request.output_dir,
                     error=err[:180],
-                )
-            )
-        elif self._request.batch_file is not None and current_file:
-            # Batch with --ignore-errors can exit non-zero when one link fails while others succeeded
-            self.progress_changed.emit(
-                DownloadProgress(percent=100.0, stage="Lote concluído com avisos", filename=current_file)
-            )
-            self.completed.emit(
-                DownloadResult(
-                    success=True,
-                    output_dir=self._request.output_dir,
-                    filename=f"Lote finalizado (alguns links falharam)",
                 )
             )
         else:

@@ -173,3 +173,47 @@ def parse_progress_line(
         return DownloadProgress(percent=99.0, stage="Aplicando SponsorBlock...", filename=current_file)
 
     return None
+
+
+_EXTRACTOR_ERR_RE = re.compile(r"^\[([^\]]+)\]\s*(?:[^:]+:\s*)?(.*)$")
+
+
+def humanize_ytdlp_error(raw: str) -> str:
+    """Turn a raw yt-dlp ERROR message into a concise, readable Portuguese summary."""
+    msg = raw.strip()
+    source = ""
+    m = _EXTRACTOR_ERR_RE.match(msg)
+    if m:
+        source = m.group(1).strip().lower()
+        body = m.group(2).strip()
+    else:
+        body = msg
+
+    low = body.lower()
+    if "authentication is required" in low or "sign in" in low or "cookies" in low:
+        reason = "requer login/cookies"
+    elif "403" in low or "forbidden" in low or "tls fingerprint" in low:
+        reason = "bloqueado (403)"
+    elif "client challenge" in low or "impersonat" in low:
+        reason = "bloqueio anti-bot"
+    elif "404" in low or "unavailable" in low or "not available" in low:
+        reason = "indisponível"
+    elif "timed out" in low or "timeout" in low:
+        reason = "tempo esgotado"
+    else:
+        reason = body[:44] + ("…" if len(body) > 44 else "")
+
+    return f"{source}: {reason}" if source else reason
+
+
+def format_batch_summary(total: int, errors: list[str]) -> str:
+    """Build a human-readable batch summary like '26/30 concluídos · 4 falharam (...)'."""
+    failed = len(errors)
+    total_eff = max(total, failed)
+    ok = max(0, total_eff - failed)
+    if failed == 0:
+        return f"Lote concluído · {ok}/{total_eff} baixados"
+    details = "; ".join(errors[:4])
+    if failed > 4:
+        details += f"; +{failed - 4}"
+    return f"{ok}/{total_eff} concluídos · {failed} falharam ({details})"

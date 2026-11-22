@@ -121,3 +121,4 @@ class DownloadResult:
     filename: str = ""
     error: str = ""
     cancelled: bool = False
+    summary: str = ""

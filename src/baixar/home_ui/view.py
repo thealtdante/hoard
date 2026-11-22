@@ -129,6 +129,7 @@ class HomeView(QWidget):
         info_row.setSpacing(8)
 
         self._hint_label = QLabel("", self._status_box)
+        self._hint_label.setWordWrap(True)
         self._hint_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         info_row.addWidget(self._hint_label, 1)
 
@@ -306,8 +307,11 @@ class HomeView(QWidget):
             self._progress_bar.setRange(0, 1000)
             self._progress_bar.setValue(1000)
             self._progress_bar.show()
-            name = result.filename[:42] + ("…" if len(result.filename) > 42 else "")
-            self._hint_label.setText(f"Concluído · {name}" if name else "Download concluído!")
+            if result.summary:
+                self._hint_label.setText(result.summary)
+            else:
+                name = result.filename[:42] + ("…" if len(result.filename) > 42 else "")
+                self._hint_label.setText(f"Concluído · {name}" if name else "Download concluído!")
             self._open_dir_btn.show()
             self._logo.trigger_pulse()
         else:

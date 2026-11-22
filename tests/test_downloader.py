@@ -15,6 +15,7 @@ from baixar.downloader import (
     count_batch_links,
     parse_progress_line,
 )
+from baixar.downloader.parser import format_batch_summary, humanize_ytdlp_error
 from baixar.downloader.postprocess_rescue import rescue_completed_media
 
 
@@ -275,6 +276,22 @@ class TestProgressParser(unittest.TestCase):
         self.assertAlmostEqual(prog.percent or 0.0, 50.0)
         self.assertIn("4352kB", prog.stage)
         self.assertEqual(prog.speed, "2.84x")
+
+    def test_humanize_and_format_batch_summary(self) -> None:
+        errs = [
+            humanize_ytdlp_error("[vimeo] 56015672: Got HTTP Error 403 when using impersonate"),
+            humanize_ytdlp_error("[Reddit] 6rrwyj: Account authentication is required."),
+            humanize_ytdlp_error("[Bandcamp] test: Got client challenge webpage response"),
+            humanize_ytdlp_error("[Rumble] x: HTTP Error 403: Forbidden"),
+        ]
+        self.assertEqual(errs[0], "vimeo: bloqueado (403)")
+        self.assertEqual(errs[1], "reddit: requer login/cookies")
+        self.assertEqual(errs[2], "bandcamp: bloqueio anti-bot")
+        self.assertEqual(errs[3], "rumble: bloqueado (403)")
+        summary = format_batch_summary(30, errs)
+        self.assertIn("26/30 concluídos", summary)
+        self.assertIn("4 falharam", summary)
+        self.assertIn("reddit: requer login/cookies", summary)
 
 
 if __name__ == "__main__":
