@@ -22,8 +22,15 @@ def managed_bin_dir() -> Path:
     return bin_dir
 
 
-def temp_work_dir() -> Path:
+def temp_work_dir(custom_dir: str = "") -> Path:
     """Return OS-agnostic on-disk cache directory for transient download fragments."""
+    if custom_dir.strip():
+        try:
+            custom = Path(custom_dir.strip())
+            custom.mkdir(parents=True, exist_ok=True)
+            return custom
+        except OSError:
+            pass
     base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation)
     root = Path(base) if base else (Path.home() / ".cache" / "Hoard")
     work_dir = root / "work"

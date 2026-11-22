@@ -34,11 +34,13 @@ class DownloadWorker(QThread):
         self,
         request: DownloadRequest,
         deps: dict[str, DepResult],
+        cache_dir: Path | None = None,
         parent=None,
     ) -> None:
         super().__init__(parent)
         self._request = request
         self._deps = dict(deps)
+        self._cache_dir = cache_dir
         self._proc: subprocess.Popen[bytes] | None = None
         self._lock = threading.Lock()
         self._cancelled = False
@@ -95,7 +97,8 @@ class DownloadWorker(QThread):
             )
             return
 
-        job_temp = Path(tempfile.mkdtemp(prefix="job-", dir=str(temp_work_dir())))
+        base_cache = temp_work_dir(str(self._cache_dir) if self._cache_dir else "")
+        job_temp = Path(tempfile.mkdtemp(prefix="job-", dir=str(base_cache)))
         try:
             self._run_download(job_temp)
         finally:

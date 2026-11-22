@@ -1,10 +1,10 @@
-"""General settings tab: folder, defaults (video & audio), naming, cookies, tray, OS."""
+"""General settings tab: folders (output & cache), defaults, naming, cookies, tray, OS."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QStandardPaths, Qt, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
@@ -18,57 +18,24 @@ from PySide6.QtWidgets import (
 )
 
 from baixar.config import AppConfig
+from baixar.deps.paths import temp_work_dir
 from baixar.installer import install_native_app, uninstall_native_app
+from baixar.settings_ui.presets import (
+    AUDIO_QUALITY_PRESETS,
+    COOKIES_PRESETS,
+    FILENAME_PRESETS,
+    VIDEO_QUALITY_PRESETS,
+    default_downloads_dir,
+)
 from baixar.settings_ui.widgets import FolderIconButton, SelectBox, ToggleSwitch
 from baixar.theme import ThemePalette, theme_manager
-
-VIDEO_QUALITY_PRESETS: tuple[tuple[str, str], ...] = (
-    ("best", "Melhor disponível"),
-    ("2160p", "4K (2160p)"),
-    ("1440p", "2K (1440p)"),
-    ("1080p", "Full HD (1080p)"),
-    ("720p", "HD (720p)"),
-    ("480p", "SD (480p)"),
-    ("360p", "360p"),
-)
-
-AUDIO_QUALITY_PRESETS: tuple[tuple[str, str], ...] = (
-    ("best", "Melhor disponível"),
-    ("320k", "320 kbps"),
-    ("256k", "256 kbps"),
-    ("192k", "192 kbps"),
-    ("128k", "128 kbps"),
-    ("96k", "96 kbps"),
-)
-
-FILENAME_PRESETS: tuple[tuple[str, str], ...] = (
-    ("id_quality", "Título [ID · Qualidade]"),
-    ("title_only", "Título apenas"),
-    ("channel_title", "Canal - Título"),
-    ("date_title", "Data - Título"),
-)
-
-COOKIES_PRESETS: tuple[tuple[str, str], ...] = (
-    ("none", "Desativado"),
-    ("firefox", "Firefox"),
-    ("chrome", "Chrome"),
-    ("chromium", "Chromium"),
-    ("edge", "Edge"),
-    ("brave", "Brave"),
-    ("safari", "Safari"),
-)
-
-
-def default_downloads_dir() -> Path:
-    """Resolve the user's Downloads directory dynamically across all OSes."""
-    loc = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation)
-    return Path(loc) if loc else (Path.home() / "Downloads")
 
 
 class GeneralSettingsTab(QWidget):
     """Scrollable General preferences pane inside the Settings modal."""
 
     download_dir_changed = Signal(Path)
+    cache_dir_changed = Signal(Path)
     default_mode_changed = Signal(str)
     default_format_changed = Signal(str, str)
     quality_pref_changed = Signal(str)
@@ -82,6 +49,7 @@ class GeneralSettingsTab(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._download_dir = default_downloads_dir()
+        self._cache_dir = temp_work_dir()
         self._aria2_available = False
         self._labels: list[QLabel] = []
         self._sublabels: list[QLabel] = []
@@ -104,22 +72,14 @@ class GeneralSettingsTab(QWidget):
         layout.setContentsMargins(0, 0, 0, 4)
         layout.setSpacing(14)
 
-        # 1. Salvar em
-        layout.addWidget(self._make_label("Salvar em"))
-        path_row = QHBoxLayout()
-        path_row.setSpacing(8)
-        self._path_edit = QLineEdit(str(self._download_dir), body)
-        self._path_edit.setReadOnly(True)
-        self._path_edit.setFixedHeight(32)
-        path_row.addWidget(self._path_edit, 1)
-        self._folder_btn = FolderIconButton(body)
-        self._folder_btn.clicked.connect(self._pick_folder)
-        path_row.addWidget(self._folder_btn)
-        layout.addLayout(path_row)
+        # 1. Salvar em & Pasta de cache
+        self._path_edit, folder_btn = self._build_folder_row("Salvar em", self._download_dir, self._pick_folder, body, layout)
+        self._cache_edit, cache_btn = self._build_folder_row("Pasta de cache (temporários)", self._cache_dir, self._pick_cache_folder, body, layout)
+        del folder_btn, cache_btn
 
         layout.addWidget(self._make_divider())
 
-        # 2. Modo & Formatos padrão ao abrir
+        # 2. Padrão ao abrir
         layout.addWidget(self._make_label("Padrão ao abrir"))
         fmt_row = QHBoxLayout()
         fmt_row.setSpacing(8)
@@ -163,26 +123,16 @@ class GeneralSettingsTab(QWidget):
         # 4. Padrão de nome & Cookies padrão
         names_row = QHBoxLayout()
         names_row.setSpacing(8)
-        left_col = QVBoxLayout()
-        left_col.setSpacing(6)
-        left_col.addWidget(self._make_label("Nome do arquivo"))
         self._name_combo = self._make_combo(list(FILENAME_PRESETS), body)
         self._name_combo.currentIndexChanged.connect(
             lambda _i: self.filename_preset_changed.emit(str(self._name_combo.currentData()))
         )
-        left_col.addWidget(self._name_combo)
-
-        right_col = QVBoxLayout()
-        right_col.setSpacing(6)
-        right_col.addWidget(self._make_label("Cookies padrão"))
         self._cookies_combo = self._make_combo(list(COOKIES_PRESETS), body)
         self._cookies_combo.currentIndexChanged.connect(
             lambda _i: self.default_cookies_changed.emit(str(self._cookies_combo.currentData()))
         )
-        right_col.addWidget(self._cookies_combo)
-
-        names_row.addLayout(left_col, 1)
-        names_row.addLayout(right_col, 1)
+        names_row.addLayout(self._labeled_col("Nome do arquivo", self._name_combo, body), 1)
+        names_row.addLayout(self._labeled_col("Cookies padrão", self._cookies_combo, body), 1)
         layout.addLayout(names_row)
 
         layout.addWidget(self._make_divider())
@@ -258,6 +208,10 @@ class GeneralSettingsTab(QWidget):
         return self._download_dir
 
     @property
+    def cache_dir(self) -> Path:
+        return self._cache_dir
+
+    @property
     def turbo_enabled(self) -> bool:
         return self._turbo_toggle.isChecked()
 
@@ -266,6 +220,10 @@ class GeneralSettingsTab(QWidget):
             self._download_dir = Path(cfg.download_dir)
             self._path_edit.setText(str(self._download_dir))
             self._path_edit.setToolTip(str(self._download_dir))
+        self._cache_dir = temp_work_dir(cfg.cache_dir)
+        self._cache_edit.setText(str(self._cache_dir))
+        self._cache_edit.setToolTip(str(self._cache_dir))
+
         self._set_combo(self._mode_combo, cfg.default_mode)
         self._set_combo(self._vfmt_combo, cfg.default_video_format)
         self._set_combo(self._afmt_combo, cfg.default_audio_format)
@@ -293,10 +251,12 @@ class GeneralSettingsTab(QWidget):
             div.setStyleSheet(f"background: {pal.divider}; border: none;")
         self._turbo_desc.setStyleSheet(f"color: {pal.text_subtle}; font-size: 11px; background: transparent;")
         self._sys_feedback.setStyleSheet(f"color: {pal.text_muted}; font-size: 11px; background: transparent;")
-        self._path_edit.setStyleSheet(
+        edit_style = (
             f"QLineEdit {{ background: {pal.surface_alt}; color: {pal.text};"
             f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 10px; font-size: 12px; }}"
         )
+        self._path_edit.setStyleSheet(edit_style)
+        self._cache_edit.setStyleSheet(edit_style)
         combo_style = (
             f"QComboBox {{ background: {pal.surface_alt}; color: {pal.text};"
             f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 26px 0 10px; font-size: 12px; }}"
@@ -324,6 +284,28 @@ class GeneralSettingsTab(QWidget):
             "  border-radius: 6px; padding: 0 10px; font-size: 11px; font-weight: 600; }"
             "QPushButton:hover { background: #FFB73B; }"
         )
+
+    def _build_folder_row(
+        self,
+        label_text: str,
+        initial: Path,
+        on_pick,
+        parent: QWidget,
+        layout: QVBoxLayout,
+    ) -> tuple[QLineEdit, FolderIconButton]:
+        layout.addWidget(self._make_label(label_text))
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        edit = QLineEdit(str(initial), parent)
+        edit.setReadOnly(True)
+        edit.setFixedHeight(32)
+        edit.setToolTip(str(initial))
+        row.addWidget(edit, 1)
+        btn = FolderIconButton(parent)
+        btn.clicked.connect(on_pick)
+        row.addWidget(btn)
+        layout.addLayout(row)
+        return edit, btn
 
     def _labeled_col(self, sub_text: str, widget: QWidget, parent: QWidget) -> QVBoxLayout:
         col = QVBoxLayout()
@@ -367,6 +349,14 @@ class GeneralSettingsTab(QWidget):
             self._path_edit.setText(str(self._download_dir))
             self._path_edit.setToolTip(str(self._download_dir))
             self.download_dir_changed.emit(self._download_dir)
+
+    def _pick_cache_folder(self) -> None:
+        chosen = QFileDialog.getExistingDirectory(self, "Escolher pasta de cache", str(self._cache_dir))
+        if chosen:
+            self._cache_dir = temp_work_dir(chosen)
+            self._cache_edit.setText(str(self._cache_dir))
+            self._cache_edit.setToolTip(str(self._cache_dir))
+            self.cache_dir_changed.emit(self._cache_dir)
 
     def _on_turbo_toggled(self, checked: bool) -> None:
         self._sync_turbo_warning()

@@ -13,6 +13,7 @@ from PySide6.QtCore import QStandardPaths
 class AppConfig:
     theme: str = "default"
     download_dir: str = ""
+    cache_dir: str = ""
     default_mode: str = "video"
     default_video_format: str = "MP4"
     default_audio_format: str = "MP3"
@@ -46,6 +47,7 @@ def load_config() -> AppConfig:
         return AppConfig(
             theme=str(raw.get("theme", "default")),
             download_dir=str(raw.get("download_dir", "")),
+            cache_dir=str(raw.get("cache_dir", "")),
             default_mode=str(raw.get("default_mode", "video")),
             default_video_format=str(raw.get("default_video_format", "MP4")),
             default_audio_format=str(raw.get("default_audio_format", "MP3")),

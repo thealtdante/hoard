@@ -142,6 +142,7 @@ def main() -> int:
     theme_manager.theme_changed.connect(_on_theme_changed)
     gen = settings_modal.general_tab
     gen.download_dir_changed.connect(lambda p: _save_attr("download_dir", str(p)))
+    gen.cache_dir_changed.connect(lambda p: _save_attr("cache_dir", str(p)))
     gen.default_mode_changed.connect(lambda m: (_save_attr("default_mode", m), _on_default_format(m, cfg.default_audio_format if m == "audio" else cfg.default_video_format)))
     gen.default_format_changed.connect(_on_default_format)
     gen.quality_pref_changed.connect(lambda q: (_save_attr("quality_preference", q), home_view.set_default_quality(q, "video")))
@@ -215,7 +216,12 @@ def main() -> int:
             rate_limit=cfg.rate_limit,
             proxy_url=cfg.proxy_url,
         )
-        worker = DownloadWorker(req, deps_state, parent=window)
+        worker = DownloadWorker(
+            req,
+            deps_state,
+            cache_dir=settings_modal.general_tab.cache_dir,
+            parent=window,
+        )
         active_worker[0] = worker
         home_view.set_downloading(True)
         worker.progress_changed.connect(home_view.update_progress)
