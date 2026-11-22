@@ -153,12 +153,14 @@ def build_command(
         "--no-color",
         "--windows-filenames",
         "--concurrent-fragments",
-        "8",
+        "4",
         "-P",
-        str(req.output_dir),
+        f"home:{req.output_dir}",
         "-o",
         _build_output_template(req),
     ]
+    if req.temp_dir is not None:
+        argv += ["-P", f"temp:{req.temp_dir}"]
 
     # Point yt-dlp explicitly to detected ffmpeg and JS runtime when available
     ffmpeg_dep = deps.get("ffmpeg")

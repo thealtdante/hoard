@@ -207,8 +207,11 @@ class TestCommandBuilder(unittest.TestCase):
             filename_preset="title_only",
             rate_limit="5M",
             proxy_url="http://127.0.0.1:8080",
+            temp_dir=Path("CacheWork"),
         )
         argv, _ = build_command(req, _fake_deps(with_aria2=False))
+        self.assertIn("home:Downloads", argv)
+        self.assertIn("temp:CacheWork", argv)
         self.assertIn("%(title).120B.%(ext)s", argv)
         self.assertIn("--limit-rate", argv)
         self.assertIn("5M", argv)

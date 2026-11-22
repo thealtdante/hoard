@@ -156,6 +156,12 @@ def parse_progress_line(
             filename=current_file,
         )
 
+    # Extraction / manifest probing stages (so slow sites show live feedback)
+    if "Downloading webpage" in text:
+        return DownloadProgress(percent=None, stage="Obtendo informações...", filename=current_file)
+    if "Downloading m3u8" in text or "Checking hls-" in text or "Downloading API" in text:
+        return DownloadProgress(percent=None, stage="Carregando stream...", filename=current_file)
+
     # Post-processing stages
     if text.startswith("[ExtractAudio]") or text.startswith("[VideoConvertor]"):
         return DownloadProgress(percent=99.0, stage="Convertendo com ffmpeg...", filename=current_file)

@@ -22,6 +22,15 @@ def managed_bin_dir() -> Path:
     return bin_dir
 
 
+def temp_work_dir() -> Path:
+    """Return OS-agnostic on-disk cache directory for transient download fragments."""
+    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.CacheLocation)
+    root = Path(base) if base else (Path.home() / ".cache" / "Hoard")
+    work_dir = root / "work"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    return work_dir
+
+
 def executable_name(base: str) -> str:
     """Append .exe on Windows; keep bare name on POSIX."""
     if sys.platform == "win32" and not base.lower().endswith(".exe"):

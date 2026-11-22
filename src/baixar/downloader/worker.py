@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import codecs
+import shutil
 import subprocess
+import tempfile
 import threading
+from dataclasses import replace
+from pathlib import Path
 
 from PySide6.QtCore import QThread, Signal
 
 from baixar.deps import DepResult
-from baixar.deps.paths import subprocess_creation_flags
+from baixar.deps.paths import subprocess_creation_flags, temp_work_dir
 from baixar.downloader.command import build_command
 from baixar.downloader.parser import (
     compute_clip_duration,
@@ -91,7 +95,15 @@ class DownloadWorker(QThread):
             )
             return
 
-        argv, env = build_command(self._request, self._deps)
+        job_temp = Path(tempfile.mkdtemp(prefix="job-", dir=str(temp_work_dir())))
+        try:
+            self._run_download(job_temp)
+        finally:
+            shutil.rmtree(job_temp, ignore_errors=True)
+
+    def _run_download(self, job_temp: Path) -> None:
+        req = replace(self._request, temp_dir=job_temp)
+        argv, env = build_command(req, self._deps)
         clip_duration = compute_clip_duration(
             self._request.advanced.clip_start,
             self._request.advanced.clip_end,

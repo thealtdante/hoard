@@ -102,6 +102,7 @@ class DownloadRequest:
     filename_preset: str = "id_quality"  # id_quality | title_only | channel_title | date_title
     rate_limit: str = ""
     proxy_url: str = ""
+    temp_dir: Path | None = None
 
 
 @dataclass(frozen=True)
