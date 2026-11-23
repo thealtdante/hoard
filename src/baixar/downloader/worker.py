@@ -142,6 +142,7 @@ class DownloadWorker(QThread):
         last_error = ""
         in_thumb_pp = False
         thumb_pp_failed = False
+        prep_error_seen = False
         batch_errors: list[str] = []
         last_failed_idx = -1
         batch_total = count_batch_links(self._request.batch_file) if self._request.batch_file else 0
@@ -152,6 +153,10 @@ class DownloadWorker(QThread):
             if self._cancelled:
                 break
             line = raw_line.strip()
+            if line.startswith("[MoveFiles] Moving file ") and '" to "' in line:
+                dest_part = line.rsplit('" to "', 1)[-1].strip().strip('"')
+                if dest_part:
+                    current_file = Path(dest_part).name
             if "[ThumbnailsConvertor]" in line or "[EmbedThumbnail]" in line:
                 in_thumb_pp = True
             elif line.startswith("[") and "]" in line and not line.startswith("[debug]"):
@@ -160,6 +165,7 @@ class DownloadWorker(QThread):
                 err_body = line.split("ERROR:", 1)[1].strip()
                 if err_body.startswith("Preprocessing:"):
                     # Non-fatal pre-download thumbnail conversion failure; download continues
+                    prep_error_seen = True
                     continue
                 last_error = err_body
                 if in_thumb_pp or "Error opening output files: Invalid argument" in err_body:
@@ -287,6 +293,24 @@ class DownloadWorker(QThread):
                     output_dir=self._request.output_dir,
                     error=err[:180],
                 )
+            )
+        elif prep_error_seen and not last_error and current_file:
+            final_path = self._request.output_dir / current_file
+            if final_path.is_file() and final_path.stat().st_size > 0:
+                self.progress_changed.emit(
+                    DownloadProgress(percent=100.0, stage="Concluído", filename=current_file)
+                )
+                self.completed.emit(
+                    DownloadResult(
+                        success=True,
+                        output_dir=self._request.output_dir,
+                        filename=current_file,
+                    )
+                )
+                return
+            err = f"yt-dlp encerrou com código {code}."
+            self.completed.emit(
+                DownloadResult(success=False, output_dir=self._request.output_dir, error=err)
             )
         else:
             err = last_error or f"yt-dlp encerrou com código {code}."
