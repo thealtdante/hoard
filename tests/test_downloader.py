@@ -221,6 +221,21 @@ class TestCommandBuilder(unittest.TestCase):
         self.assertIn("http://127.0.0.1:8080", argv)
         self.assertGreater(_parse_ver_tuple("2026.12.01"), _parse_ver_tuple("2026.11.23"))
 
+        ff_req = DownloadRequest(
+            url="https://example.com/v",
+            mode="video",
+            fmt="MP4",
+            quality="best",
+            output_dir=Path("Downloads"),
+            advanced=AdvancedOptions(cookies_source="firefox"),
+        )
+        ff_argv, _ = build_command(ff_req, _fake_deps(with_aria2=False))
+        self.assertIn("--cookies-from-browser", ff_argv)
+        self.assertIn("firefox", ff_argv)
+        self.assertIn("--impersonate", ff_argv)
+        idx = ff_argv.index("--impersonate")
+        self.assertEqual(ff_argv[idx + 1], "firefox")
+
     def test_hls_concurrency_timeout_and_rescue_completed_media(self) -> None:
         turbo_req = DownloadRequest(
             url="https://example.com/v",

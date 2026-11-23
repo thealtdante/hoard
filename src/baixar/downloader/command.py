@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import shlex
 import sys
@@ -15,6 +16,16 @@ _VIDEO_SUB_CONTAINERS = frozenset({"mp4", "mkv", "mov"})
 _THUMBNAIL_AUDIO_FORMATS = frozenset({"mp3", "m4a", "opus", "flac"})
 _THUMBNAIL_VIDEO_FORMATS = frozenset({"mp4", "mkv"})
 _KNOWN_JS_RUNTIMES = ("deno", "node", "bun", "qjs")
+_BROWSER_IMPERSONATE_MAP = {
+    "firefox": "firefox",
+    "safari": "safari",
+    "edge": "edge",
+    "chrome": "chrome",
+    "chromium": "chrome",
+    "brave": "chrome",
+    "opera": "chrome",
+    "vivaldi": "chrome",
+}
 
 
 def _resolve_yt_dlp_base(deps: dict[str, DepResult]) -> list[str]:
@@ -177,11 +188,18 @@ def build_command(
 
     adv = req.advanced
 
-    # Cookies
+    # Cookies (pair browser cookies with matching TLS/HTTP impersonation when curl_cffi is available)
     if adv.cookies_source == "file" and adv.cookies_file.strip():
         argv += ["--cookies", adv.cookies_file.strip()]
     elif adv.cookies_source not in ("", "none", "file"):
         argv += ["--cookies-from-browser", adv.cookies_source]
+        target = _BROWSER_IMPERSONATE_MAP.get(adv.cookies_source.lower())
+        if (
+            target
+            and "--impersonate" not in adv.extra_args
+            and importlib.util.find_spec("curl_cffi") is not None
+        ):
+            argv += ["--impersonate", target]
 
     # Clip / Section download
     if _has_clip(req):
