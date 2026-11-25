@@ -188,18 +188,17 @@ def build_command(
 
     adv = req.advanced
 
-    # Cookies (pair browser cookies with matching TLS/HTTP impersonation when curl_cffi is available)
+    # Cookies & TLS/HTTP impersonation (default to Chrome when curl_cffi is available,
+    # or match the selected browser when using --cookies-from-browser)
+    impersonate_target = "chrome"
     if adv.cookies_source == "file" and adv.cookies_file.strip():
         argv += ["--cookies", adv.cookies_file.strip()]
     elif adv.cookies_source not in ("", "none", "file"):
         argv += ["--cookies-from-browser", adv.cookies_source]
-        target = _BROWSER_IMPERSONATE_MAP.get(adv.cookies_source.lower())
-        if (
-            target
-            and "--impersonate" not in adv.extra_args
-            and importlib.util.find_spec("curl_cffi") is not None
-        ):
-            argv += ["--impersonate", target]
+        impersonate_target = _BROWSER_IMPERSONATE_MAP.get(adv.cookies_source.lower(), "chrome")
+
+    if "--impersonate" not in adv.extra_args and importlib.util.find_spec("curl_cffi") is not None:
+        argv += ["--impersonate", impersonate_target]
 
     # Clip / Section download
     if _has_clip(req):

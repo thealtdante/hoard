@@ -219,6 +219,8 @@ class TestCommandBuilder(unittest.TestCase):
         self.assertIn("5M", argv)
         self.assertIn("--proxy", argv)
         self.assertIn("http://127.0.0.1:8080", argv)
+        self.assertIn("--impersonate", argv)
+        self.assertEqual(argv[argv.index("--impersonate") + 1], "chrome")
         self.assertGreater(_parse_ver_tuple("2026.12.01"), _parse_ver_tuple("2026.11.23"))
 
         ff_req = DownloadRequest(
