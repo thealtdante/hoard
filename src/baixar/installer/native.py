@@ -12,6 +12,7 @@ from pathlib import Path
 
 from baixar.assets import icon_path
 from baixar.deps.paths import subprocess_creation_flags
+from baixar.installer.shortcuts import register_linux_shortcut, unregister_linux_shortcut
 
 
 def _is_frozen() -> bool:
@@ -119,6 +120,7 @@ def _install_linux(python_exe: Path) -> list[Path]:
         if shutil.which(cmd[0]):
             subprocess.run(cmd, capture_output=True, check=False)
 
+    register_linux_shortcut(exec_cmd)
     return installed
 
 
@@ -138,6 +140,7 @@ def _uninstall_linux() -> list[Path]:
     for cmd in (["update-desktop-database", str(data_home / "applications")], ["kbuildsycoca6"]):
         if shutil.which(cmd[0]):
             subprocess.run(cmd, capture_output=True, check=False)
+    unregister_linux_shortcut()
     return removed
 
 
@@ -216,6 +219,7 @@ def _install_windows(python_exe: Path) -> list[Path]:
         "$s=(New-Object -COM WScript.Shell).CreateShortcut('{lnk}');"
         "$s.TargetPath='{exe}';"
         "$s.Arguments='{args}';"
+        "$s.Hotkey='CTRL+ALT+H';"
         "$s.IconLocation='{ico}';"
         "$s.Save()"
     ).format(

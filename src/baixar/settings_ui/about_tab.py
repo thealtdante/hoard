@@ -174,7 +174,13 @@ class AboutSettingsTab(QWidget):
         self.apply_theme(theme_manager.current)
 
     def _copy_toggle_command(self) -> None:
-        cmd = f'"{sys.executable}" -m baixar --toggle'
+        if getattr(sys, "frozen", False):
+            import os
+
+            target = os.environ.get("APPIMAGE", "").strip() or sys.executable
+            cmd = f'"{target}" --toggle'
+        else:
+            cmd = f'"{sys.executable}" -m baixar --toggle'
         clipboard = QApplication.clipboard()
         if clipboard is not None:
             clipboard.setText(cmd)
