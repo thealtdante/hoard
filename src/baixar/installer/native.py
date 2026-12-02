@@ -243,6 +243,26 @@ def _uninstall_windows() -> list[Path]:
     return []
 
 
+def is_native_installed() -> bool:
+    """Return True if Hoard already has a system launcher/installer entry."""
+    if sys.platform.startswith("linux"):
+        return (
+            (_xdg_data_home() / "applications" / "hoard.desktop").is_file()
+            or Path("/usr/share/applications/hoard.desktop").is_file()
+        )
+    if sys.platform == "darwin":
+        return (
+            (Path.home() / "Applications" / "Hoard.app").is_dir()
+            or Path("/Applications/Hoard.app").is_dir()
+        )
+    if sys.platform == "win32":
+        appdata = Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming")))
+        lnk = appdata / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Hoard.lnk"
+        inno_unins = Path(sys.executable).resolve().parent / "unins000.exe"
+        return lnk.is_file() or inno_unins.is_file()
+    return False
+
+
 def install_native_app(python_exe: Path | None = None) -> list[Path]:
     """Register Hoard as a native desktop application on Linux, macOS, or Windows."""
     exe = python_exe or Path(sys.executable).resolve()

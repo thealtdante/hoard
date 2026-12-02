@@ -20,6 +20,8 @@ from baixar.deps import (
     DepResult,
     DepStatus,
 )
+from baixar.installer import install_native_app, is_native_installed
+from baixar.settings_ui import ToggleSwitch
 from baixar.setup_ui.row import DepRowWidget
 
 
@@ -103,6 +105,20 @@ class SetupView(QWidget):
         self._recheck_btn.clicked.connect(self.start_check)
         actions.addWidget(self._recheck_btn)
 
+        self._shortcut_row = QWidget(panel)
+        self._shortcut_row.setStyleSheet("background: transparent;")
+        shortcut_layout = QHBoxLayout(self._shortcut_row)
+        shortcut_layout.setContentsMargins(2, 2, 2, 0)
+        shortcut_layout.setSpacing(10)
+        shortcut_lbl = QLabel("Criar atalho no menu do sistema", self._shortcut_row)
+        shortcut_lbl.setStyleSheet("color: #9A9A9A; font-size: 12px; background: transparent;")
+        self._shortcut_toggle = ToggleSwitch(self._shortcut_row)
+        self._shortcut_toggle.setChecked(True)
+        shortcut_layout.addWidget(shortcut_lbl, 1)
+        shortcut_layout.addWidget(self._shortcut_toggle)
+        self._shortcut_row.setVisible(not is_native_installed())
+        panel_layout.addWidget(self._shortcut_row)
+
         actions.addStretch(1)
 
         self._install_all_btn = QPushButton("Instalar essenciais", panel)
@@ -135,7 +151,7 @@ class SetupView(QWidget):
             "QPushButton:pressed { background: #DCDCDC; }"
             "QPushButton:disabled { background: #1A1A1A; color: #525252; }"
         )
-        self._continue_btn.clicked.connect(lambda: self.setup_completed.emit(dict(self._results)))
+        self._continue_btn.clicked.connect(self._on_continue)
         actions.addWidget(self._continue_btn)
 
         panel_layout.addLayout(actions)
@@ -144,6 +160,14 @@ class SetupView(QWidget):
 
         outer.addLayout(center_row)
         outer.addStretch(1)
+
+    def _on_continue(self) -> None:
+        if self._shortcut_row.isVisible() and self._shortcut_toggle.isChecked():
+            try:
+                install_native_app()
+            except OSError:
+                pass
+        self.setup_completed.emit(dict(self._results))
 
     def _build_section_label(self, text: str, parent: QWidget) -> QLabel:
         label = QLabel(text, parent)
