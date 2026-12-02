@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "baixar"
-version = "0.1.0"
+version = "0.1.1"
 description = "Aplicação desktop leve e multiplataforma em Python + PySide6 para download de mídias de redes sociais."
 requires-python = ">=3.10"
 dependencies = [
