@@ -5,9 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QSlider, QVBoxLayout, QWidget
 
 from baixar.i18n import i18n, tr
+from baixar.settings_ui.widgets import ElidedLabel
 from baixar.theme import ThemePalette, theme_manager
 
 
@@ -77,11 +78,11 @@ class QualitySlider(QWidget):
         header = QHBoxLayout()
         header.setContentsMargins(0, 0, 0, 0)
 
-        self._title = QLabel(tr("home.quality"), self)
-        header.addWidget(self._title)
-        header.addStretch(1)
+        self._title = ElidedLabel(tr("home.quality"), self)
+        header.addWidget(self._title, 1)
 
         self._value_badge = QLabel("", self)
+        self._value_badge.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
         header.addWidget(self._value_badge)
         layout.addLayout(header)
 
@@ -104,17 +105,38 @@ class QualitySlider(QWidget):
         i18n.language_changed.connect(self._retranslate)
         self.apply_theme(theme_manager.current)
 
+    def _opt_short_label(self, opt: QualityOption) -> str:
+        if opt.code == "best":
+            return (
+                tr("home.quality.orig_short")
+                if self._options is LOSSLESS_AUDIO_QUALITIES
+                else tr("home.quality.best_short")
+            )
+        return opt.short_label
+
+    def _opt_detail_label(self, opt: QualityOption) -> str:
+        if opt.code == "best":
+            return (
+                tr("home.quality.orig_detail")
+                if self._options is LOSSLESS_AUDIO_QUALITIES
+                else tr("home.quality.max")
+            )
+        key_map = {
+            "360p": "home.quality.360p",
+            "96k": "home.quality.96k",
+            "128k": "home.quality.128k",
+            "192k": "home.quality.192k",
+            "256k": "home.quality.256k",
+            "320k": "home.quality.320k",
+        }
+        key = key_map.get(opt.code)
+        return tr(key) if key else opt.detail_label
+
     def _retranslate(self) -> None:
         self._title.setText(tr("home.quality"))
-        for lbl in self._tick_labels:
-            if lbl.text() in ("Melhor", "Best"):
-                lbl.setText(tr("home.quality.best_short"))
-        opt = self._options[self._slider.value()] if self._options else None
-        if opt is not None:
-            if opt.code == "best":
-                self._value_badge.setText(tr("home.quality.max"))
-            elif opt.code in ("flac", "wav"):
-                self._value_badge.setText(tr("home.quality.lossless", fmt=opt.code.upper()))
+        for opt, lbl in zip(self._options, self._tick_labels):
+            lbl.setText(self._opt_short_label(opt))
+        self._sync_labels()
 
     def apply_theme(self, pal: ThemePalette) -> None:
         self._title.setStyleSheet(
@@ -174,7 +196,7 @@ class QualitySlider(QWidget):
                 widget.deleteLater()
 
         for opt in self._options:
-            lbl = QLabel(opt.short_label, self._ticks_container)
+            lbl = QLabel(self._opt_short_label(opt), self._ticks_container)
             lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self._tick_labels.append(lbl)
             self._ticks_layout.addWidget(lbl, 1)
@@ -187,7 +209,7 @@ class QualitySlider(QWidget):
         pal = theme_manager.current
         active_idx = self._slider.value()
         opt = self.current_option
-        self._value_badge.setText(opt.detail_label)
+        self._value_badge.setText(self._opt_detail_label(opt))
 
         for idx, lbl in enumerate(self._tick_labels):
             color = pal.text if idx == active_idx else pal.text_subtle

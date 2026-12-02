@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -25,6 +26,7 @@ from baixar.deps import (
 )
 from baixar.deps.paths import managed_bin_dir
 from baixar.i18n import i18n, tr
+from baixar.settings_ui.widgets import ElidedLabel
 from baixar.theme import ThemePalette, theme_manager
 
 
@@ -49,17 +51,18 @@ class _DepHealthRow(QWidget):
 
         short_name = "aria2" if spec.key == "aria2" else spec.label
         self._name = QLabel(short_name, self)
+        self._name.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
         layout.addWidget(self._name)
 
-        self._version = QLabel("", self)
-        layout.addWidget(self._version)
-
-        layout.addStretch(1)
+        self._version = ElidedLabel("", self)
+        layout.addWidget(self._version, 1)
 
         self._status_lbl = QLabel("...", self)
+        self._status_lbl.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
         layout.addWidget(self._status_lbl)
 
         self._btn = QPushButton(tr("deps.install_btn"), self)
+        self._btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn.setFixedHeight(22)
         self._btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)

@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from baixar.i18n import i18n, tr
+from baixar.settings_ui.widgets import ElidedLabel
 from baixar.theme import THEMES, ThemePalette, theme_manager
 
 _THEME_I18N_KEYS: dict[str, tuple[str, str]] = {
@@ -68,17 +69,16 @@ class _ThemeCard(QAbstractButton):
         text_col.setContentsMargins(0, 0, 0, 0)
         text_col.setSpacing(1)
         name_key, desc_key = _THEME_I18N_KEYS.get(target.key, ("", ""))
-        self._name = QLabel(tr(name_key) if name_key else target.name, self)
-        self._name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self._name = ElidedLabel(tr(name_key) if name_key else target.name, self)
         self._name.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self._sub = QLabel(tr(desc_key) if desc_key else target.subtitle, self)
-        self._sub.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self._sub = ElidedLabel(tr(desc_key) if desc_key else target.subtitle, self)
         self._sub.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         text_col.addWidget(self._name)
         text_col.addWidget(self._sub)
         layout.addLayout(text_col, 1)
 
         self._badge = QLabel(tr("theme.active"), self)
+        self._badge.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         layout.addWidget(self._badge)
 

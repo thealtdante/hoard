@@ -297,8 +297,8 @@ class SetupView(QWidget):
         if self._is_busy():
             return
 
-        self._title.setText("Instalando dependências...")
-        self._subtitle.setText("Baixando binários portáveis para o diretório local do Hoard.")
+        self._title.setText(tr("setup.installing_title"))
+        self._subtitle.setText(tr("setup.installing_sub"))
         self._set_progress(0, animate=False)
         self._set_busy(True)
 

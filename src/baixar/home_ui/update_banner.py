@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QWidget
 
 from baixar.i18n import i18n, tr
-from baixar.settings_ui import CloseIconButton
+from baixar.settings_ui import CloseIconButton, ElidedLabel
 from baixar.theme import ThemePalette, theme_manager
 
 
@@ -28,10 +28,11 @@ class UpdateBanner(QFrame):
         self._dot = QLabel("●", self)
         layout.addWidget(self._dot)
 
-        self._msg = QLabel("", self)
+        self._msg = ElidedLabel("", self)
         layout.addWidget(self._msg, 1)
 
-        self._update_btn = QPushButton("Atualizar", self)
+        self._update_btn = QPushButton(tr("banner.update_btn"), self)
+        self._update_btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._update_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._update_btn.setFixedHeight(24)
         self._update_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)

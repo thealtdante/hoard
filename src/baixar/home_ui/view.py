@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QProgressBar,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -135,6 +136,7 @@ class HomeView(QWidget):
         info_row.addWidget(self._hint_label, 1)
 
         self._open_dir_btn = QPushButton(tr("home.open_folder"), self._status_box)
+        self._open_dir_btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._open_dir_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._open_dir_btn.setFixedHeight(22)
         self._open_dir_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)

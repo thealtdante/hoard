@@ -3,6 +3,7 @@
 from baixar.settings_ui.modal import SettingsModal
 from baixar.settings_ui.widgets import (
     CloseIconButton,
+    ElidedLabel,
     FolderIconButton,
     GearIconButton,
     SelectBox,
@@ -11,6 +12,7 @@ from baixar.settings_ui.widgets import (
 
 __all__ = [
     "CloseIconButton",
+    "ElidedLabel",
     "FolderIconButton",
     "GearIconButton",
     "SelectBox",

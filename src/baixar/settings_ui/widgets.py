@@ -6,9 +6,29 @@ import math
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPaintEvent, QPen, QWheelEvent
-from PySide6.QtWidgets import QAbstractButton, QComboBox, QWidget
+from PySide6.QtWidgets import QAbstractButton, QComboBox, QLabel, QSizePolicy, QWidget
 
+from baixar.i18n import i18n, tr
 from baixar.theme import theme_manager
+
+
+class ElidedLabel(QLabel):
+    """Single-line QLabel that elides text with '...' when space is tight."""
+
+    def __init__(self, text: str = "", parent: QWidget | None = None) -> None:
+        super().__init__(text, parent)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.setMinimumWidth(0)
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        del event
+        painter = QPainter(self)
+        painter.setFont(self.font())
+        painter.setPen(self.palette().color(self.foregroundRole()))
+        elided = self.fontMetrics().elidedText(
+            self.text(), Qt.TextElideMode.ElideRight, max(0, self.width())
+        )
+        painter.drawText(self.rect(), int(self.alignment()), elided)
 
 
 class _IconButtonBase(QAbstractButton):
@@ -59,7 +79,8 @@ class GearIconButton(_IconButtonBase):
     """Minimalist vector gear icon button (no text label)."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__("Configurações", parent)
+        super().__init__(tr("home.settings_tip"), parent)
+        i18n.language_changed.connect(lambda _l="": self.setToolTip(tr("home.settings_tip")))
 
     def paintEvent(self, event: QPaintEvent) -> None:
         del event
@@ -92,7 +113,8 @@ class FolderIconButton(_IconButtonBase):
     SIZE = 32
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__("Escolher pasta", parent)
+        super().__init__(tr("gen.pick_dest"), parent)
+        i18n.language_changed.connect(lambda _l="": self.setToolTip(tr("gen.pick_dest")))
 
     def paintEvent(self, event: QPaintEvent) -> None:
         del event
@@ -131,7 +153,8 @@ class CloseIconButton(_IconButtonBase):
     SIZE = 26
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__("Fechar", parent)
+        super().__init__(tr("win.close"), parent)
+        i18n.language_changed.connect(lambda _l="": self.setToolTip(tr("win.close")))
 
     def paintEvent(self, event: QPaintEvent) -> None:
         del event

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
 from baixar.deps import DepResult, DepSpec, DepStatus
 from baixar.i18n import i18n, tr
+from baixar.settings_ui.widgets import ElidedLabel
 
 _INSTALLABLE_KEYS = frozenset({"yt-dlp", "ffmpeg", "ffprobe", "mutagen", "js_runtime", "aria2"})
 
@@ -97,15 +98,13 @@ class DepRowWidget(QWidget):
         )
         layout.addWidget(self._name_label)
 
-        self._desc_label = QLabel(spec.description, self)
+        self._desc_label = ElidedLabel(tr(f"deps.desc.{spec.key}"), self)
         self._desc_label.setStyleSheet(
             "color: #5C5C5C; font-size: 11px; background: transparent;"
         )
-        layout.addWidget(self._desc_label)
+        layout.addWidget(self._desc_label, 1)
 
-        layout.addStretch(1)
-
-        self._status_label = QLabel("aguardando", self)
+        self._status_label = QLabel(tr("setup.waiting"), self)
         self._status_label.setStyleSheet(
             "color: #5C5C5C; font-size: 12px; background: transparent;"
         )
@@ -163,8 +162,11 @@ class DepRowWidget(QWidget):
             self._action_btn.hide()
 
     def _retranslate(self) -> None:
+        self._desc_label.setText(tr(f"deps.desc.{self.spec.key}"))
         if self._last_result is not None:
             self.apply_result(self._last_result)
+        else:
+            self._status_label.setText(tr("setup.waiting"))
 
     def set_busy(self, busy: bool) -> None:
         if self._action_btn.isVisible():
