@@ -21,7 +21,6 @@ python -m venv .venv
 
 ```bash
 .venv/bin/python -m unittest discover -s tests -v
-bash scripts/check-file-size.sh
 ```
 
 ## Build e CI

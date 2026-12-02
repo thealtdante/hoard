@@ -30,3 +30,7 @@ coverage/
 .DS_Store
 Thumbs.db
 *.log
+
+# internal tooling
+AGENTS.md
+scripts/check-file-size.sh
