@@ -30,3 +30,7 @@ Os binários standalone para Linux, Windows e macOS são gerados automaticamente
 ## Créditos
 
 Construído sobre projetos de código aberto: [yt-dlp](https://github.com/yt-dlp/yt-dlp), [FFmpeg](https://ffmpeg.org/), [aria2](https://aria2.github.io/), [Mutagen](https://mutagen.readthedocs.io/) e [PySide6](https://doc.qt.io/qtforpython-6/).
+
+## Aviso legal
+
+O Hoard é apenas uma interface gráfica para ferramentas de download de uso pessoal. Utilize o aplicativo apenas para baixar conteúdos aos quais você tenha direito ou permissão de acesso, respeitando os termos de serviço das plataformas e os direitos autorais aplicáveis. O usuário é o único responsável pelo uso da ferramenta.
