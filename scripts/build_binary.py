@@ -45,7 +45,7 @@ def main() -> int:
         cmd.append("--onefile")
 
     icon_png = ICONS_DIR / "app-icon-3d.png"
-    if icon_png.is_file() and system != "windows":
+    if icon_png.is_file():
         cmd += ["--icon", str(icon_png)]
 
     cmd.append(str(ENTRY))
