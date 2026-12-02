@@ -140,6 +140,7 @@ STRINGS_PT: dict[str, str] = {
     # Settings modal
     "set.sidebar": "CONFIGURAÇÕES",
     "set.tab.general": "Geral",
+    "set.tab.downloads": "Downloads",
     "set.tab.network": "Rede",
     "set.tab.deps": "Dependências",
     "set.tab.theme": "Tema",

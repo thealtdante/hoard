@@ -106,6 +106,7 @@ def main() -> int:
 
     settings_modal = SettingsModal(host=window.body)
     settings_modal.general_tab.apply_saved(cfg)
+    settings_modal.downloads_tab.apply_saved(cfg)
     settings_modal.network_tab.apply_saved(cfg.rate_limit, cfg.proxy_url)
     settings_modal.about_tab.set_auto_update(cfg.auto_update)
     home_view.settings_requested.connect(settings_modal.open_modal)
@@ -156,17 +157,19 @@ def main() -> int:
 
     theme_manager.theme_changed.connect(_on_theme_changed)
     gen = settings_modal.general_tab
-    gen.download_dir_changed.connect(lambda p: _save_attr("download_dir", str(p)))
-    gen.cache_dir_changed.connect(lambda p: _save_attr("cache_dir", str(p)))
     gen.language_changed.connect(lambda lang: _save_attr("language", lang))
-    gen.default_mode_changed.connect(lambda m: (_save_attr("default_mode", m), _on_default_format(m, cfg.default_audio_format if m == "audio" else cfg.default_video_format)))
-    gen.default_format_changed.connect(_on_default_format)
-    gen.quality_pref_changed.connect(lambda q: (_save_attr("quality_preference", q), home_view.set_default_quality(q, "video")))
-    gen.audio_quality_pref_changed.connect(lambda q: (_save_attr("audio_quality_preference", q), home_view.set_default_quality(q, "audio")))
-    gen.filename_preset_changed.connect(lambda p: _save_attr("filename_preset", p))
-    gen.default_cookies_changed.connect(_on_cookies_changed)
-    gen.turbo_changed.connect(lambda e: _save_attr("turbo_enabled", e))
     gen.minimize_to_tray_changed.connect(_on_tray_pref_changed)
+
+    dl = settings_modal.downloads_tab
+    dl.download_dir_changed.connect(lambda p: _save_attr("download_dir", str(p)))
+    dl.cache_dir_changed.connect(lambda p: _save_attr("cache_dir", str(p)))
+    dl.default_mode_changed.connect(lambda m: (_save_attr("default_mode", m), _on_default_format(m, cfg.default_audio_format if m == "audio" else cfg.default_video_format)))
+    dl.default_format_changed.connect(_on_default_format)
+    dl.quality_pref_changed.connect(lambda q: (_save_attr("quality_preference", q), home_view.set_default_quality(q, "video")))
+    dl.audio_quality_pref_changed.connect(lambda q: (_save_attr("audio_quality_preference", q), home_view.set_default_quality(q, "audio")))
+    dl.filename_preset_changed.connect(lambda p: _save_attr("filename_preset", p))
+    dl.default_cookies_changed.connect(_on_cookies_changed)
+    dl.turbo_changed.connect(lambda e: _save_attr("turbo_enabled", e))
 
     net = settings_modal.network_tab
     net.rate_limit_changed.connect(lambda r: _save_attr("rate_limit", r))
@@ -224,8 +227,8 @@ def main() -> int:
             mode=mode,
             fmt=fmt,
             quality=quality,
-            output_dir=settings_modal.general_tab.download_dir,
-            turbo_enabled=settings_modal.general_tab.turbo_enabled,
+            output_dir=settings_modal.downloads_tab.download_dir,
+            turbo_enabled=settings_modal.downloads_tab.turbo_enabled,
             advanced=deepcopy(advanced_options),
             batch_file=batch_file,
             filename_preset=cfg.filename_preset,
@@ -235,7 +238,7 @@ def main() -> int:
         worker = DownloadWorker(
             req,
             deps_state,
-            cache_dir=settings_modal.general_tab.cache_dir,
+            cache_dir=settings_modal.downloads_tab.cache_dir,
             parent=window,
         )
         active_worker[0] = worker

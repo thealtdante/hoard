@@ -19,6 +19,7 @@ from baixar.deps import DepResult, DepStatus
 from baixar.i18n import i18n, tr
 from baixar.settings_ui.about_tab import AboutSettingsTab
 from baixar.settings_ui.deps_tab import DepsSettingsTab
+from baixar.settings_ui.downloads_tab import DownloadsSettingsTab
 from baixar.settings_ui.general_tab import GeneralSettingsTab
 from baixar.settings_ui.network_tab import NetworkSettingsTab
 from baixar.settings_ui.theme_tab import ThemeSettingsTab
@@ -104,11 +105,13 @@ class SettingsModal(QWidget):
 
         self._pages = QStackedWidget(right)
         self.general_tab = GeneralSettingsTab(self._pages)
+        self.downloads_tab = DownloadsSettingsTab(self._pages)
         self.network_tab = NetworkSettingsTab(self._pages)
         self.deps_tab = DepsSettingsTab(self._pages)
         self.theme_tab = ThemeSettingsTab(self._pages)
         self.about_tab = AboutSettingsTab(self._pages)
         self._pages.addWidget(self.general_tab)
+        self._pages.addWidget(self.downloads_tab)
         self._pages.addWidget(self.network_tab)
         self._pages.addWidget(self.deps_tab)
         self._pages.addWidget(self.theme_tab)
@@ -116,10 +119,11 @@ class SettingsModal(QWidget):
         right_layout.addWidget(self._pages, 1)
 
         self.deps_tab.deps_updated.connect(self._on_deps_updated)
-        self.general_tab.install_aria2_requested.connect(self._open_deps_and_install_aria2)
+        self.downloads_tab.install_aria2_requested.connect(self._open_deps_and_install_aria2)
 
         self._tab_keys = (
             "set.tab.general",
+            "set.tab.downloads",
             "set.tab.network",
             "set.tab.deps",
             "set.tab.theme",
@@ -204,11 +208,11 @@ class SettingsModal(QWidget):
 
     def _on_deps_updated(self, results: dict[str, DepResult]) -> None:
         aria = results.get("aria2")
-        self.general_tab.set_aria2_available(aria is not None and aria.status == DepStatus.OK)
+        self.downloads_tab.set_aria2_available(aria is not None and aria.status == DepStatus.OK)
 
     def _open_deps_and_install_aria2(self) -> None:
-        self._nav_buttons[2].setChecked(True)
-        self._select_tab(2, tr("set.tab.deps"))
+        self._nav_buttons[3].setChecked(True)
+        self._select_tab(3, tr("set.tab.deps"))
         self.deps_tab.install_dependency("aria2")
 
     def _select_tab(self, index: int, title: str) -> None:

@@ -84,21 +84,23 @@ def apply_general_theme(
     combos: list[SelectBox],
     edits: tuple[QLineEdit, ...],
     buttons: tuple[QPushButton, ...],
-    turbo_desc: QLabel,
-    sys_feedback: QLabel,
-    turbo_warn: QFrame,
-    turbo_warn_lbl: QLabel,
-    install_aria_btn: QPushButton,
+    turbo_desc: QLabel | None = None,
+    sys_feedback: QLabel | None = None,
+    turbo_warn: QFrame | None = None,
+    turbo_warn_lbl: QLabel | None = None,
+    install_aria_btn: QPushButton | None = None,
 ) -> None:
-    """Apply active ThemePalette styles to GeneralSettingsTab widgets."""
+    """Apply active ThemePalette styles to General/Downloads settings widgets."""
     for lbl in labels:
         lbl.setStyleSheet(f"color: {pal.text}; font-size: 12px; font-weight: 500; background: transparent;")
     for sub in sublabels:
         sub.setStyleSheet(f"color: {pal.text_subtle}; font-size: 10px; background: transparent;")
     for div in dividers:
         div.setStyleSheet(f"background: {pal.divider}; border: none;")
-    turbo_desc.setStyleSheet(f"color: {pal.text_subtle}; font-size: 11px; background: transparent;")
-    sys_feedback.setStyleSheet(f"color: {pal.text_muted}; font-size: 11px; background: transparent;")
+    if turbo_desc is not None:
+        turbo_desc.setStyleSheet(f"color: {pal.text_subtle}; font-size: 11px; background: transparent;")
+    if sys_feedback is not None:
+        sys_feedback.setStyleSheet(f"color: {pal.text_muted}; font-size: 11px; background: transparent;")
     styles = build_general_styles(pal)
     for edit in edits:
         edit.setStyleSheet(styles["edit"])
@@ -106,6 +108,9 @@ def apply_general_theme(
         combo.setStyleSheet(styles["combo"])
     for btn in buttons:
         btn.setStyleSheet(styles["btn"])
-    turbo_warn.setStyleSheet(styles["warn_frame"])
-    turbo_warn_lbl.setStyleSheet("color: #F5A623; font-size: 11px; background: transparent;")
-    install_aria_btn.setStyleSheet(styles["warn_btn"])
+    if turbo_warn is not None:
+        turbo_warn.setStyleSheet(styles["warn_frame"])
+    if turbo_warn_lbl is not None:
+        turbo_warn_lbl.setStyleSheet("color: #F5A623; font-size: 11px; background: transparent;")
+    if install_aria_btn is not None:
+        install_aria_btn.setStyleSheet(styles["warn_btn"])
