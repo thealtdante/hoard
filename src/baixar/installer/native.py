@@ -54,6 +54,7 @@ def _linux_desktop_entry(exec_cmd: str, icon_name: str = "hoard") -> str:
         "[Desktop Action Toggle]\n"
         "Name=Mostrar / Ocultar Hoard\n"
         f"Exec={exec_cmd} --toggle\n"
+        "X-KDE-Shortcuts=Ctrl+Alt+H\n"
     )
 
 
@@ -269,7 +270,7 @@ def is_native_installed() -> bool:
 
 def install_native_app(python_exe: Path | None = None) -> list[Path]:
     """Register Hoard as a native desktop application on Linux, macOS, or Windows."""
-    exe = python_exe or Path(sys.executable).resolve()
+    exe = python_exe or Path(os.path.abspath(sys.executable))
     if sys.platform.startswith("linux"):
         return _install_linux(exe)
     if sys.platform == "darwin":
