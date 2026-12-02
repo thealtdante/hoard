@@ -30,9 +30,9 @@ _COOKIES_OPTIONS: tuple[tuple[str, str], ...] = (
 )
 
 _SUB_LANGS: tuple[tuple[str, str], ...] = (
-    ("pt", "Português (PT)"),
-    ("en", "Inglês (EN)"),
-    ("auto", "Automático"),
+    ("pt", "PT"),
+    ("en", "EN"),
+    ("auto", "Auto"),
 )
 
 _CODEC_PRESETS: tuple[tuple[str, str], ...] = (
@@ -83,6 +83,7 @@ class AdvancedForm(QWidget):
             f"QComboBox {{ background: {pal.surface_alt}; color: {pal.text};"
             f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 26px 0 10px; font-size: 12px; }}"
             f"QComboBox:hover {{ border-color: {pal.border_strong}; }}"
+            f"QComboBox:disabled {{ background: {pal.bg}; color: {pal.text_subtle}; border-color: {pal.border}; }}"
             "QComboBox::drop-down { border: none; width: 22px; }"
             f"QComboBox QAbstractItemView {{ background: {pal.surface}; color: {pal.text};"
             f"  border: 1px solid {pal.border}; selection-background-color: {pal.surface_hover};"
@@ -164,9 +165,12 @@ class AdvancedForm(QWidget):
         sub_row.addWidget(self._row_label("Baixar legendas"))
         sub_row.addStretch(1)
         self._sub_lang_combo = SelectBox(self)
+        self._sub_lang_combo.setSizeAdjustPolicy(SelectBox.SizeAdjustPolicy.AdjustToContents)
+        self._sub_lang_combo.setMinimumWidth(84)
         self._sub_lang_combo.setFixedHeight(28)
         for code, text in _SUB_LANGS:
             self._sub_lang_combo.addItem(text, code)
+        self._sub_lang_combo.setEnabled(False)
         sub_row.addWidget(self._sub_lang_combo)
         self._sub_toggle = ToggleSwitch(checked=False, parent=self)
         self._sub_toggle.toggled.connect(self._sub_lang_combo.setEnabled)
@@ -243,6 +247,7 @@ class AdvancedForm(QWidget):
         self._toggle_cookie_file_row()
         self._clip_picker.set_values(opts.clip_start, opts.clip_end, opts.clip_precise)
         self._sub_toggle.setChecked(opts.subtitles)
+        self._sub_lang_combo.setEnabled(opts.subtitles)
         self._set_combo(self._sub_lang_combo, opts.subtitles_lang)
         self._sub_lang_combo.setEnabled(opts.subtitles)
         self._meta_toggle.setChecked(opts.embed_metadata)
