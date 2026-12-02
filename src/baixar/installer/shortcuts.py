@@ -50,31 +50,61 @@ def register_linux_shortcut(exec_cmd: str) -> None:
         return
 
     desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").upper()
-    if "GNOME" in desktop and shutil.which("gsettings"):
-        schema = "org.gnome.settings-daemon.plugins.media-keys"
-        base_path = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/hoard/"
+    if "XFCE" in desktop and shutil.which("xfconf-query"):
+        subprocess.run(
+            [
+                "xfconf-query",
+                "-c",
+                "xfce4-keyboard-shortcuts",
+                "-p",
+                "/commands/custom/<Primary><Alt>h",
+                "-n",
+                "-t",
+                "string",
+                "-s",
+                f"{exec_cmd} --toggle",
+            ],
+            capture_output=True,
+            check=False,
+        )
+        return
+
+    if ("GNOME" in desktop or "CINNAMON" in desktop) and shutil.which("gsettings"):
+        is_cinnamon = "CINNAMON" in desktop
+        schema = (
+            "org.cinnamon.desktop.keybindings"
+            if is_cinnamon
+            else "org.gnome.settings-daemon.plugins.media-keys"
+        )
+        list_key = "custom-list" if is_cinnamon else "custom-keybindings"
+        item_id = "hoard" if is_cinnamon else "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/hoard/"
         cur = subprocess.run(
-            ["gsettings", "get", schema, "custom-keybindings"],
+            ["gsettings", "get", schema, list_key],
             capture_output=True,
             text=True,
             check=False,
         )
-        if cur.returncode == 0 and base_path not in cur.stdout:
+        if cur.returncode == 0 and item_id not in cur.stdout:
             existing = cur.stdout.strip()
             if existing in ("@as []", "[]", ""):
-                new_list = f"['{base_path}']"
+                new_list = f"['{item_id}']"
             else:
-                new_list = existing.rstrip("]") + f", '{base_path}']"
+                new_list = existing.rstrip("]") + f", '{item_id}']"
             subprocess.run(
-                ["gsettings", "set", schema, "custom-keybindings", new_list],
+                ["gsettings", "set", schema, list_key, new_list],
                 capture_output=True,
                 check=False,
             )
-        item_schema = f"{schema}.custom-keybinding:{base_path}"
+        item_schema = (
+            f"org.cinnamon.desktop.keybindings.custom-keybinding:/org/cinnamon/desktop/keybindings/custom-keybindings/{item_id}/"
+            if is_cinnamon
+            else f"{schema}.custom-keybinding:{item_id}"
+        )
+        binding_val = ["<Primary><Alt>h"] if is_cinnamon else "<Control><Alt>h"
         for key, val in (
             ("name", "Mostrar / Ocultar Hoard"),
             ("command", f"{exec_cmd} --toggle"),
-            ("binding", "<Control><Alt>h"),
+            ("binding", str(binding_val) if is_cinnamon else binding_val),
         ):
             subprocess.run(
                 ["gsettings", "set", item_schema, key, val],
@@ -84,7 +114,7 @@ def register_linux_shortcut(exec_cmd: str) -> None:
 
 
 def unregister_linux_shortcut() -> None:
-    """Remove the KDE Plasma global shortcut entry when uninstalling."""
+    """Remove the Linux desktop global shortcut entry when uninstalling."""
     kglobal_cfg = _xdg_config_home() / "kglobalshortcutsrc"
     kwrite = _kde_config_tool()
     if kwrite and kglobal_cfg.is_file():
@@ -100,6 +130,21 @@ def unregister_linux_shortcut() -> None:
                 "--key",
                 "Toggle",
                 "--delete",
+            ],
+            capture_output=True,
+            check=False,
+        )
+
+    desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").upper()
+    if "XFCE" in desktop and shutil.which("xfconf-query"):
+        subprocess.run(
+            [
+                "xfconf-query",
+                "-c",
+                "xfce4-keyboard-shortcuts",
+                "-p",
+                "/commands/custom/<Primary><Alt>h",
+                "-r",
             ],
             capture_output=True,
             check=False,
