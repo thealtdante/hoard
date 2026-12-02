@@ -5,7 +5,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QSlider, QVBoxLayout, QWidget
+from PySide6.QtGui import QMouseEvent
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSizePolicy,
+    QSlider,
+    QStyle,
+    QStyleOptionSlider,
+    QVBoxLayout,
+    QWidget,
+)
 
 from baixar.i18n import i18n, tr
 from baixar.settings_ui.widgets import ElidedLabel
@@ -61,6 +72,23 @@ _SLIDER_STYLE = (
 )
 
 
+class _JumpSlider(QSlider):
+    """QSlider that jumps directly to the clicked track position while keeping drag."""
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            opt = QStyleOptionSlider()
+            self.initStyleOption(opt)
+            groove = self.style().subControlRect(
+                QStyle.ComplexControl.CC_Slider, opt, QStyle.SubControl.SC_SliderGroove, self
+            )
+            span = max(1, groove.width())
+            pos = int(event.position().x()) - groove.x()
+            val = QStyle.sliderValueFromPosition(self.minimum(), self.maximum(), pos, span)
+            self.setValue(val)
+        super().mousePressEvent(event)
+
+
 class QualitySlider(QWidget):
     """Draggable quality slider that adapts its scale to Video / Audio format."""
 
@@ -69,7 +97,7 @@ class QualitySlider(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._options: tuple[QualityOption, ...] = VIDEO_QUALITIES
-        self._tick_labels: list[QLabel] = []
+        self._tick_labels: list[QPushButton] = []
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -86,7 +114,7 @@ class QualitySlider(QWidget):
         header.addWidget(self._value_badge)
         layout.addLayout(header)
 
-        self._slider = QSlider(Qt.Orientation.Horizontal, self)
+        self._slider = _JumpSlider(Qt.Orientation.Horizontal, self)
         self._slider.setCursor(Qt.CursorShape.PointingHandCursor)
         self._slider.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._slider.setSingleStep(1)
@@ -195,11 +223,13 @@ class QualitySlider(QWidget):
             if widget is not None:
                 widget.deleteLater()
 
-        for opt in self._options:
-            lbl = QLabel(self._opt_short_label(opt), self._ticks_container)
-            lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            self._tick_labels.append(lbl)
-            self._ticks_layout.addWidget(lbl, 1)
+        for idx, opt in enumerate(self._options):
+            btn = QPushButton(self._opt_short_label(opt), self._ticks_container)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            btn.clicked.connect(lambda _=False, i=idx: self._slider.setValue(i))
+            self._tick_labels.append(btn)
+            self._ticks_layout.addWidget(btn, 1)
 
     def _on_value_changed(self, _value: int) -> None:
         self._sync_labels()
@@ -211,9 +241,11 @@ class QualitySlider(QWidget):
         opt = self.current_option
         self._value_badge.setText(self._opt_detail_label(opt))
 
-        for idx, lbl in enumerate(self._tick_labels):
+        for idx, btn in enumerate(self._tick_labels):
             color = pal.text if idx == active_idx else pal.text_subtle
             weight = "600" if idx == active_idx else "400"
-            lbl.setStyleSheet(
-                f"color: {color}; font-size: 11px; font-weight: {weight}; background: transparent;"
+            btn.setStyleSheet(
+                f"QPushButton {{ color: {color}; font-size: 11px; font-weight: {weight};"
+                "  background: transparent; border: none; padding: 2px 0; }"
+                f"QPushButton:hover {{ color: {pal.text}; }}"
             )
