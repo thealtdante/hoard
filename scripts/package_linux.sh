@@ -40,6 +40,7 @@ Version: ${VERSION}
 Section: net
 Priority: optional
 Architecture: amd64
+Depends: libxcb-cursor0
 Maintainer: Hoard Contributors
 Description: Cross-platform desktop media downloader powered by yt-dlp and PySide6
 EOF

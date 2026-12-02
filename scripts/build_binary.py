@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes.util
 import os
 import platform
 import subprocess
@@ -12,6 +13,23 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 ENTRY = SRC / "baixar" / "__main__.py"
 ICONS_DIR = SRC / "baixar" / "assets" / "icons"
+
+
+def _find_linux_shared_lib(soname: str) -> Path | None:
+    """Locate a Linux shared library via ldconfig without hardcoded OS paths."""
+    res = subprocess.run(["ldconfig", "-p"], capture_output=True, text=True, check=False)
+    if res.returncode == 0:
+        for line in res.stdout.splitlines():
+            if soname in line and "=>" in line:
+                candidate = Path(line.split("=>", 1)[1].strip())
+                if candidate.is_file():
+                    return candidate
+    found = ctypes.util.find_library(soname.removeprefix("lib").split(".so", 1)[0])
+    if found:
+        p = Path(found)
+        if p.is_file():
+            return p
+    return None
 
 
 def main() -> int:
@@ -43,6 +61,11 @@ def main() -> int:
         cmd.append("--onedir")
     else:
         cmd.append("--onefile")
+
+    if system == "linux":
+        xcb_cursor = _find_linux_shared_lib("libxcb-cursor.so.0")
+        if xcb_cursor is not None:
+            cmd += ["--add-binary", f"{xcb_cursor}{sep}."]
 
     icon_png = ICONS_DIR / "app-icon-3d.png"
     if icon_png.is_file():
