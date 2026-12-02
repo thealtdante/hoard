@@ -28,17 +28,23 @@ _BROWSER_IMPERSONATE_MAP = {
 }
 
 
+def _yt_dlp_python_cmd() -> list[str]:
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--yt-dlp-cli"]
+    return [sys.executable, "-m", "yt_dlp"]
+
+
 def _resolve_yt_dlp_base(deps: dict[str, DepResult]) -> list[str]:
     hit = deps.get("yt-dlp")
     if hit and hit.status == DepStatus.OK:
         if hit.path is not None:
             return [str(hit.path)]
         if hit.source.startswith("python"):
-            return [sys.executable, "-m", "yt_dlp"]
+            return _yt_dlp_python_cmd()
     path, _ = find_binary("yt-dlp")
     if path is not None:
         return [str(path)]
-    return [sys.executable, "-m", "yt_dlp"]
+    return _yt_dlp_python_cmd()
 
 
 def _build_env(deps: dict[str, DepResult]) -> dict[str, str]:

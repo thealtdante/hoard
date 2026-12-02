@@ -80,6 +80,11 @@ def _check_binary_dep(spec: DepSpec, binary_name: str, args: tuple[str, ...], bi
 
 
 def _check_yt_dlp(spec: DepSpec, bin_dir: Path) -> DepResult:
+    # Managed binary (e.g. from in-app updates) takes precedence over bundled/system
+    managed = _check_binary_dep(spec, "yt-dlp", ("--version",), bin_dir)
+    if managed.status == DepStatus.OK and managed.source == "gerenciado":
+        return managed
+
     has_py_ytdlp = importlib.util.find_spec("yt_dlp") is not None
     has_cffi = importlib.util.find_spec("curl_cffi") is not None
 
@@ -99,9 +104,8 @@ def _check_yt_dlp(spec: DepSpec, bin_dir: Path) -> DepResult:
             detail=f"{ver} · python+cffi",
         )
 
-    result = _check_binary_dep(spec, "yt-dlp", ("--version",), bin_dir)
-    if result.status == DepStatus.OK:
-        return result
+    if managed.status == DepStatus.OK:
+        return managed
 
     if has_py_ytdlp:
         try:
@@ -117,7 +121,7 @@ def _check_yt_dlp(spec: DepSpec, bin_dir: Path) -> DepResult:
             source="python",
             detail=f"{ver} · python",
         )
-    return result
+    return managed
 
 
 def _check_mutagen(spec: DepSpec) -> DepResult:

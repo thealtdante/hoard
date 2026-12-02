@@ -11,7 +11,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QStackedWidget, QSystemTrayIcon
 
 from baixar.assets import icon_path
-from baixar.config import load_config, save_config
+from baixar.config import load_config, save_config, setup_logging
 from baixar.deps import (
     DepResult,
     DepStatus,
@@ -39,6 +39,11 @@ def _center_on_screen(window: FramelessWindow) -> None:
 
 
 def main() -> int:
+    if len(sys.argv) >= 2 and sys.argv[1] == "--yt-dlp-cli":
+        import yt_dlp
+
+        return int(yt_dlp.main(sys.argv[2:]) or 0)
+
     args = set(sys.argv[1:])
     if "--install" in args:
         installed = install_native_app()
@@ -57,6 +62,7 @@ def main() -> int:
     app.setApplicationName("Hoard")
     app.setOrganizationName("Hoard")
     app.setDesktopFileName("hoard")
+    setup_logging()
 
     app_icon_file = icon_path("app-icon-3d.png")
     app_icon = QIcon(str(app_icon_file)) if app_icon_file.is_file() else QIcon()

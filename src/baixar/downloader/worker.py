@@ -12,6 +12,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QThread, Signal
 
+from baixar.config import get_logger
 from baixar.deps import DepResult
 from baixar.deps.paths import subprocess_creation_flags, temp_work_dir
 from baixar.downloader.command import build_command
@@ -224,6 +225,14 @@ class DownloadWorker(QThread):
         code = proc.wait()
         with self._lock:
             self._proc = None
+        get_logger().info(
+            "Download finished: code=%s mode=%s fmt=%s batch=%s err=%s",
+            code,
+            self._request.mode,
+            self._request.fmt,
+            bool(self._request.batch_file),
+            last_error[:120],
+        )
 
         if code == 0:
             summary = (

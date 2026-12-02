@@ -238,6 +238,13 @@ class TestCommandBuilder(unittest.TestCase):
         idx = ff_argv.index("--impersonate")
         self.assertEqual(ff_argv[idx + 1], "firefox")
 
+        import sys
+        from unittest.mock import patch
+        from baixar.downloader.command import _yt_dlp_python_cmd
+
+        with patch.object(sys, "frozen", True, create=True):
+            self.assertEqual(_yt_dlp_python_cmd(), [sys.executable, "--yt-dlp-cli"])
+
     def test_hls_concurrency_timeout_and_rescue_completed_media(self) -> None:
         turbo_req = DownloadRequest(
             url="https://example.com/v",

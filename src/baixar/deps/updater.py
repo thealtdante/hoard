@@ -62,20 +62,23 @@ def update_yt_dlp(
     yt_spec = next(s for s in DEPENDENCY_SPECS if s.key == "yt-dlp")
 
     if current_dep and current_dep.source.startswith("python"):
-        if on_progress:
-            on_progress(35)
-        proc = subprocess.run(
-            [sys.executable, "-m", "pip", "install", "--quiet", "--upgrade", "yt-dlp[curl-cffi]"],
-            capture_output=True,
-            text=True,
-            check=False,
-            creationflags=subprocess_creation_flags(),
-        )
-        if proc.returncode != 0:
-            # Fallback to managed portable binary if pip upgrade fails
+        if getattr(sys, "frozen", False):
             _install_yt_dlp(bin_dir, on_progress)
-        elif on_progress:
-            on_progress(100)
+        else:
+            if on_progress:
+                on_progress(35)
+            proc = subprocess.run(
+                [sys.executable, "-m", "pip", "install", "--quiet", "--upgrade", "yt-dlp[curl-cffi]"],
+                capture_output=True,
+                text=True,
+                check=False,
+                creationflags=subprocess_creation_flags(),
+            )
+            if proc.returncode != 0:
+                # Fallback to managed portable binary if pip upgrade fails
+                _install_yt_dlp(bin_dir, on_progress)
+            elif on_progress:
+                on_progress(100)
     elif current_dep and current_dep.source == "sistema" and current_dep.path is not None:
         if on_progress:
             on_progress(35)
