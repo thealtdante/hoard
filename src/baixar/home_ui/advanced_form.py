@@ -15,31 +15,45 @@ from PySide6.QtWidgets import (
 from baixar.deps import DepResult
 from baixar.home_ui.advanced_state import AdvancedOptions
 from baixar.home_ui.clip_picker import ClipPicker
+from baixar.i18n import i18n, tr
 from baixar.settings_ui import FolderIconButton, SelectBox, ToggleSwitch
 from baixar.theme import ThemePalette, theme_manager
 
-_COOKIES_OPTIONS: tuple[tuple[str, str], ...] = (
-    ("none", "Desativado"),
-    ("firefox", "Firefox"),
-    ("chrome", "Chrome"),
-    ("chromium", "Chromium"),
-    ("edge", "Edge"),
-    ("brave", "Brave"),
-    ("safari", "Safari"),
-    ("file", "Arquivo cookies.txt"),
-)
 
-_SUB_LANGS: tuple[tuple[str, str], ...] = (
-    ("pt", "PT"),
-    ("en", "EN"),
-    ("auto", "Auto"),
-)
+def _cookies_options() -> tuple[tuple[str, str], ...]:
+    return (
+        ("none", tr("adv.cookies_none")),
+        ("firefox", "Firefox"),
+        ("chrome", "Chrome"),
+        ("chromium", "Chromium"),
+        ("edge", "Edge"),
+        ("brave", "Brave"),
+        ("safari", "Safari"),
+        ("file", tr("adv.cookies_file")),
+    )
 
-_CODEC_PRESETS: tuple[tuple[str, str], ...] = (
-    ("auto", "Automático (recomendado)"),
-    ("compat", "Compatível (H.264 / AAC — WhatsApp, iOS, TV)"),
-    ("compact", "Compacto (AV1 / VP9 — menor tamanho)"),
-)
+
+def _sub_langs() -> tuple[tuple[str, str], ...]:
+    return (
+        ("pt", tr("adv.sub_pt")),
+        ("en", tr("adv.sub_en")),
+        ("auto", tr("adv.sub_auto")),
+    )
+
+
+def _codec_presets() -> tuple[tuple[str, str], ...]:
+    return (
+        ("auto", tr("adv.codec_auto")),
+        ("compat", tr("adv.codec_compat")),
+        ("compact", tr("adv.codec_compact")),
+    )
+
+
+def _playlist_options() -> tuple[tuple[str, str], ...]:
+    return (
+        ("single", tr("adv.pl_single")),
+        ("all", tr("adv.pl_all")),
+    )
 
 
 class AdvancedForm(QWidget):
@@ -70,7 +84,34 @@ class AdvancedForm(QWidget):
         self._build_power_section()
 
         theme_manager.theme_changed.connect(self.apply_theme)
+        i18n.language_changed.connect(self.retranslate_ui)
         self.apply_theme(theme_manager.current)
+
+    def retranslate_ui(self, _lang: str = "") -> None:
+        self._cookies_sec_lbl.setText(tr("adv.cookies_sec"))
+        for idx, (_code, text) in enumerate(_cookies_options()):
+            self._cookies_combo.setItemText(idx, text)
+        self._cookie_file_edit.setPlaceholderText(tr("adv.cookies_file_ph"))
+        self._pick_cookie_btn.setToolTip(tr("adv.cookies_file_dialog"))
+
+        self._extras_sec_lbl.setText(tr("adv.extras_sec"))
+        self._sub_lbl.setText(tr("adv.subtitles"))
+        for idx, (_code, text) in enumerate(_sub_langs()):
+            self._sub_lang_combo.setItemText(idx, text)
+        self._meta_lbl.setText(tr("adv.embed_meta"))
+        self._sb_lbl.setText(tr("adv.sponsorblock"))
+
+        self._playlist_sec_lbl.setText(tr("adv.playlist_sec"))
+        for idx, (_code, text) in enumerate(_playlist_options()):
+            self._playlist_combo.setItemText(idx, text)
+        self._playlist_items.setPlaceholderText(tr("adv.pl_items_ph"))
+
+        self._codec_sec_lbl.setText(tr("adv.codec_sec"))
+        for idx, (_code, text) in enumerate(_codec_presets()):
+            self._codec_combo.setItemText(idx, text)
+
+        self._power_sec_lbl.setText(tr("adv.extra_sec"))
+        self._extra_args.setPlaceholderText(tr("adv.extra_ph"))
 
     def apply_theme(self, pal: ThemePalette) -> None:
         input_style = (
@@ -122,10 +163,11 @@ class AdvancedForm(QWidget):
         return line
 
     def _build_cookies_section(self) -> None:
-        self._form.addWidget(self._section_label("ACESSO (COOKIES DO NAVEGADOR)"))
+        self._cookies_sec_lbl = self._section_label(tr("adv.cookies_sec"))
+        self._form.addWidget(self._cookies_sec_lbl)
         self._cookies_combo = SelectBox(self)
         self._cookies_combo.setFixedHeight(32)
-        for code, text in _COOKIES_OPTIONS:
+        for code, text in _cookies_options():
             self._cookies_combo.addItem(text, code)
         self._cookies_combo.currentIndexChanged.connect(self._toggle_cookie_file_row)
         self._form.addWidget(self._cookies_combo)
@@ -136,14 +178,14 @@ class AdvancedForm(QWidget):
         file_layout.setSpacing(8)
         self._cookie_file_edit = QLineEdit(self._cookie_file_row)
         self._cookie_file_edit.setReadOnly(True)
-        self._cookie_file_edit.setPlaceholderText("Selecionar arquivo cookies.txt...")
+        self._cookie_file_edit.setPlaceholderText(tr("adv.cookies_file_ph"))
         self._cookie_file_edit.setFixedHeight(32)
         file_layout.addWidget(self._cookie_file_edit, 1)
 
-        pick_btn = FolderIconButton(self._cookie_file_row)
-        pick_btn.setToolTip("Escolher arquivo cookies.txt")
-        pick_btn.clicked.connect(self._pick_cookie_file)
-        file_layout.addWidget(pick_btn)
+        self._pick_cookie_btn = FolderIconButton(self._cookie_file_row)
+        self._pick_cookie_btn.setToolTip(tr("adv.cookies_file_dialog"))
+        self._pick_cookie_btn.clicked.connect(self._pick_cookie_file)
+        file_layout.addWidget(self._pick_cookie_btn)
         self._form.addWidget(self._cookie_file_row)
 
     def _build_clip_section(self) -> None:
@@ -159,16 +201,18 @@ class AdvancedForm(QWidget):
         )
 
     def _build_extras_section(self) -> None:
-        self._form.addWidget(self._section_label("LEGENDAS & EXTRAS"))
+        self._extras_sec_lbl = self._section_label(tr("adv.extras_sec"))
+        self._form.addWidget(self._extras_sec_lbl)
 
         sub_row = QHBoxLayout()
-        sub_row.addWidget(self._row_label("Baixar legendas"))
+        self._sub_lbl = self._row_label(tr("adv.subtitles"))
+        sub_row.addWidget(self._sub_lbl)
         sub_row.addStretch(1)
         self._sub_lang_combo = SelectBox(self)
         self._sub_lang_combo.setSizeAdjustPolicy(SelectBox.SizeAdjustPolicy.AdjustToContents)
         self._sub_lang_combo.setMinimumWidth(84)
         self._sub_lang_combo.setFixedHeight(28)
-        for code, text in _SUB_LANGS:
+        for code, text in _sub_langs():
             self._sub_lang_combo.addItem(text, code)
         self._sub_lang_combo.setEnabled(False)
         sub_row.addWidget(self._sub_lang_combo)
@@ -178,48 +222,53 @@ class AdvancedForm(QWidget):
         self._form.addLayout(sub_row)
 
         meta_row = QHBoxLayout()
-        meta_row.addWidget(self._row_label("Embutir capa e metadados"))
+        self._meta_lbl = self._row_label(tr("adv.embed_meta"))
+        meta_row.addWidget(self._meta_lbl)
         meta_row.addStretch(1)
         self._meta_toggle = ToggleSwitch(checked=True, parent=self)
         meta_row.addWidget(self._meta_toggle)
         self._form.addLayout(meta_row)
 
         sb_row = QHBoxLayout()
-        sb_row.addWidget(self._row_label("SponsorBlock (pular anúncios no YouTube)"))
+        self._sb_lbl = self._row_label(tr("adv.sponsorblock"))
+        sb_row.addWidget(self._sb_lbl)
         sb_row.addStretch(1)
         self._sb_toggle = ToggleSwitch(checked=False, parent=self)
         sb_row.addWidget(self._sb_toggle)
         self._form.addLayout(sb_row)
 
     def _build_playlist_section(self) -> None:
-        self._form.addWidget(self._section_label("PLAYLIST"))
+        self._playlist_sec_lbl = self._section_label(tr("adv.playlist_sec"))
+        self._form.addWidget(self._playlist_sec_lbl)
         row = QHBoxLayout()
         row.setSpacing(8)
         self._playlist_combo = SelectBox(self)
         self._playlist_combo.setFixedHeight(32)
-        self._playlist_combo.addItem("Apenas este vídeo", "single")
-        self._playlist_combo.addItem("Playlist inteira", "all")
+        for code, text in _playlist_options():
+            self._playlist_combo.addItem(text, code)
         self._playlist_combo.currentIndexChanged.connect(self._toggle_playlist_items)
         row.addWidget(self._playlist_combo, 1)
 
         self._playlist_items = QLineEdit(self)
-        self._playlist_items.setPlaceholderText("Itens (ex.: 1-5, 8)")
+        self._playlist_items.setPlaceholderText(tr("adv.pl_items_ph"))
         self._playlist_items.setFixedHeight(32)
         row.addWidget(self._playlist_items, 1)
         self._form.addLayout(row)
 
     def _build_codec_section(self) -> None:
-        self._form.addWidget(self._section_label("COMPATIBILIDADE / CODEC"))
+        self._codec_sec_lbl = self._section_label(tr("adv.codec_sec"))
+        self._form.addWidget(self._codec_sec_lbl)
         self._codec_combo = SelectBox(self)
         self._codec_combo.setFixedHeight(32)
-        for code, text in _CODEC_PRESETS:
+        for code, text in _codec_presets():
             self._codec_combo.addItem(text, code)
         self._form.addWidget(self._codec_combo)
 
     def _build_power_section(self) -> None:
-        self._form.addWidget(self._section_label("ARGUMENTOS EXTRAS (POWER USER)"))
+        self._power_sec_lbl = self._section_label(tr("adv.extra_sec"))
+        self._form.addWidget(self._power_sec_lbl)
         self._extra_args = QLineEdit(self)
-        self._extra_args.setPlaceholderText("ex.: --limit-rate 5M --proxy http://127.0.0.1:8080")
+        self._extra_args.setPlaceholderText(tr("adv.extra_ph"))
         self._extra_args.setFixedHeight(32)
         self._form.addWidget(self._extra_args)
 
@@ -231,7 +280,7 @@ class AdvancedForm(QWidget):
 
     def _pick_cookie_file(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
-            self, "Escolher arquivo cookies.txt", "", "Cookies (*.txt);;Todos (*)"
+            self, tr("adv.cookies_file_dialog"), "", tr("adv.cookies_file_filter")
         )
         if path:
             self._cookie_file_edit.setText(path)

@@ -24,6 +24,7 @@ from baixar.deps import (
     YtDlpUpdateWorker,
 )
 from baixar.deps.paths import managed_bin_dir
+from baixar.i18n import i18n, tr
 from baixar.theme import ThemePalette, theme_manager
 
 
@@ -58,7 +59,7 @@ class _DepHealthRow(QWidget):
         self._status_lbl = QLabel("...", self)
         layout.addWidget(self._status_lbl)
 
-        self._btn = QPushButton("Instalar", self)
+        self._btn = QPushButton(tr("deps.install_btn"), self)
         self._btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._btn.setFixedHeight(22)
         self._btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -118,15 +119,15 @@ class _DepHealthRow(QWidget):
         self.setToolTip(res.detail or "")
 
         if res.status == DepStatus.OK:
-            status_text = "ok"
+            status_text = tr("deps.ready")
         elif res.status == DepStatus.INSTALLING:
-            status_text = f"{res.progress}%" if res.progress is not None else "instalando..."
+            status_text = f"{res.progress}%" if res.progress is not None else tr("deps.installing_lbl")
         elif res.status == DepStatus.MISSING:
-            status_text = "ausente"
+            status_text = tr("deps.missing")
         elif res.status == DepStatus.OPTIONAL_MISSING:
-            status_text = "opcional"
+            status_text = tr("deps.optional")
         elif res.status == DepStatus.ERROR:
-            status_text = "erro"
+            status_text = tr("deps.error")
         else:
             status_text = "..."
 
@@ -136,10 +137,10 @@ class _DepHealthRow(QWidget):
         )
 
         if res.status in (DepStatus.MISSING, DepStatus.OPTIONAL_MISSING):
-            self._btn.setText("Instalar")
+            self._btn.setText(tr("deps.install_btn"))
             self._btn.show()
         elif res.status == DepStatus.ERROR:
-            self._btn.setText("Tentar")
+            self._btn.setText(tr("deps.retry"))
             self._btn.show()
         else:
             self._btn.hide()
@@ -164,24 +165,24 @@ class DepsSettingsTab(QWidget):
 
         top = QHBoxLayout()
         top.setSpacing(6)
-        self._summary = QLabel("Status das ferramentas locais e do sistema.", self)
+        self._summary = QLabel(tr("deps.summary_idle"), self)
         top.addWidget(self._summary, 1)
 
-        self._update_yt_btn = QPushButton("Atualizar yt-dlp", self)
+        self._update_yt_btn = QPushButton(tr("deps.update_btn"), self)
         self._update_yt_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._update_yt_btn.setFixedHeight(26)
         self._update_yt_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._update_yt_btn.clicked.connect(self.update_yt_dlp_now)
         top.addWidget(self._update_yt_btn)
 
-        self._bin_btn = QPushButton("Pasta bin", self)
+        self._bin_btn = QPushButton(tr("deps.open_bin"), self)
         self._bin_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._bin_btn.setFixedHeight(26)
         self._bin_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._bin_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(managed_bin_dir()))))
         top.addWidget(self._bin_btn)
 
-        self._recheck_btn = QPushButton("Verificar", self)
+        self._recheck_btn = QPushButton(tr("deps.recheck"), self)
         self._recheck_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._recheck_btn.setFixedHeight(26)
         self._recheck_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -220,7 +221,19 @@ class DepsSettingsTab(QWidget):
         layout.addWidget(scroll, 1)
 
         theme_manager.theme_changed.connect(self.apply_theme)
+        i18n.language_changed.connect(self.retranslate_ui)
         self.apply_theme(theme_manager.current)
+
+    def retranslate_ui(self, _lang: str = "") -> None:
+        self._update_yt_btn.setText(tr("deps.update_btn"))
+        self._bin_btn.setText(tr("deps.open_bin"))
+        self._recheck_btn.setText(tr("deps.recheck"))
+        for row in self._rows.values():
+            row.apply_theme(theme_manager.current)
+        if self._results and not self._is_busy():
+            self._update_summary()
+        elif not self._is_busy():
+            self._summary.setText(tr("deps.summary_idle"))
 
     def apply_theme(self, pal: ThemePalette) -> None:
         self._summary.setStyleSheet(
@@ -255,7 +268,7 @@ class DepsSettingsTab(QWidget):
         if self._is_busy():
             return
         self._set_busy(True)
-        self._summary.setText("Verificando dependências...")
+        self._summary.setText(tr("deps.checking"))
         self._check_worker = QuickCheckWorker(min_duration=0.25, parent=self)
         self._check_worker.completed.connect(self._on_check_done)
         self._check_worker.start()
@@ -264,7 +277,7 @@ class DepsSettingsTab(QWidget):
         if self._is_busy():
             return
         self._set_busy(True)
-        self._summary.setText(f"Instalando {key}...")
+        self._summary.setText(tr("deps.installing_key", key=key))
         self._install_worker = DepInstallWorker([key], self)
         self._install_worker.item_updated.connect(self._on_install_item)
         self._install_worker.completed.connect(self._on_install_done)
@@ -274,10 +287,10 @@ class DepsSettingsTab(QWidget):
         if self._is_busy():
             return
         self._set_busy(True)
-        self._summary.setText("Atualizando yt-dlp...")
+        self._summary.setText(tr("deps.updating"))
         self._update_worker = YtDlpUpdateWorker(self._results.get("yt-dlp"), self)
         self._update_worker.progress_changed.connect(
-            lambda pct: self._summary.setText(f"Atualizando yt-dlp... {pct}%")
+            lambda pct: self._summary.setText(tr("deps.updating_pct", pct=pct))
         )
         self._update_worker.completed.connect(self._on_ytdlp_updated)
         self._update_worker.start()
@@ -292,7 +305,7 @@ class DepsSettingsTab(QWidget):
             self._update_summary()
             self.deps_updated.emit(dict(self._results))
         elif error:
-            self._summary.setText(f"Erro ao atualizar: {error}")
+            self._summary.setText(tr("deps.update_err", error=error))
 
     def _is_busy(self) -> bool:
         c = self._check_worker is not None and self._check_worker.isRunning()
@@ -329,4 +342,4 @@ class DepsSettingsTab(QWidget):
 
     def _update_summary(self) -> None:
         ok_count = sum(1 for r in self._results.values() if r.status == DepStatus.OK)
-        self._summary.setText(f"{ok_count} de {len(DEPENDENCY_SPECS)} dependências disponíveis.")
+        self._summary.setText(tr("deps.summary_count", ok=ok_count, total=len(DEPENDENCY_SPECS)))

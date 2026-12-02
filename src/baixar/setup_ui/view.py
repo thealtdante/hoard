@@ -20,6 +20,7 @@ from baixar.deps import (
     DepResult,
     DepStatus,
 )
+from baixar.i18n import i18n, tr
 from baixar.installer import install_native_app, is_native_installed
 from baixar.settings_ui import ToggleSwitch
 from baixar.setup_ui.row import DepRowWidget
@@ -57,7 +58,7 @@ class SetupView(QWidget):
         )
         panel_layout.addWidget(self._title)
 
-        self._subtitle = QLabel("Analisando ferramentas do sistema e do ambiente local do Hoard.", panel)
+        self._subtitle = QLabel(tr("setup.subtitle"), panel)
         self._subtitle.setStyleSheet(
             "color: #787878; font-size: 12px; background: transparent;"
         )
@@ -80,17 +81,19 @@ class SetupView(QWidget):
         req_specs = [s for s in DEPENDENCY_SPECS if s.required]
         opt_specs = [s for s in DEPENDENCY_SPECS if not s.required]
 
-        panel_layout.addWidget(self._build_section_label("ESSENCIAIS", panel))
+        self._req_sec_lbl = self._build_section_label(tr("setup.required"), panel)
+        panel_layout.addWidget(self._req_sec_lbl)
         panel_layout.addWidget(self._build_group_frame(req_specs, panel))
 
-        panel_layout.addWidget(self._build_section_label("OPCIONAIS", panel))
+        self._opt_sec_lbl = self._build_section_label(tr("setup.optional"), panel)
+        panel_layout.addWidget(self._opt_sec_lbl)
         panel_layout.addWidget(self._build_group_frame(opt_specs, panel))
 
         actions = QHBoxLayout()
         actions.setContentsMargins(0, 4, 0, 0)
         actions.setSpacing(8)
 
-        self._recheck_btn = QPushButton("Verificar novamente", panel)
+        self._recheck_btn = QPushButton(tr("deps.recheck"), panel)
         self._recheck_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._recheck_btn.setFixedHeight(32)
         self._recheck_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -110,17 +113,17 @@ class SetupView(QWidget):
         shortcut_layout = QHBoxLayout(self._shortcut_row)
         shortcut_layout.setContentsMargins(2, 2, 2, 0)
         shortcut_layout.setSpacing(10)
-        shortcut_lbl = QLabel("Criar atalho no menu do sistema", self._shortcut_row)
-        shortcut_lbl.setStyleSheet("color: #9A9A9A; font-size: 12px; background: transparent;")
+        self._shortcut_lbl = QLabel(tr("setup.create_shortcut"), self._shortcut_row)
+        self._shortcut_lbl.setStyleSheet("color: #9A9A9A; font-size: 12px; background: transparent;")
         self._shortcut_toggle = ToggleSwitch(checked=True, parent=self._shortcut_row)
-        shortcut_layout.addWidget(shortcut_lbl, 1)
+        shortcut_layout.addWidget(self._shortcut_lbl, 1)
         shortcut_layout.addWidget(self._shortcut_toggle)
         self._shortcut_row.setVisible(not is_native_installed())
         panel_layout.addWidget(self._shortcut_row)
 
         actions.addStretch(1)
 
-        self._install_all_btn = QPushButton("Instalar essenciais", panel)
+        self._install_all_btn = QPushButton(tr("setup.install_essentials"), panel)
         self._install_all_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._install_all_btn.setFixedHeight(32)
         self._install_all_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -136,7 +139,7 @@ class SetupView(QWidget):
         self._install_all_btn.hide()
         actions.addWidget(self._install_all_btn)
 
-        self._continue_btn = QPushButton("Continuar", panel)
+        self._continue_btn = QPushButton(tr("setup.continue"), panel)
         self._continue_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._continue_btn.setFixedHeight(32)
         self._continue_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -159,6 +162,17 @@ class SetupView(QWidget):
 
         outer.addLayout(center_row)
         outer.addStretch(1)
+        i18n.language_changed.connect(self.retranslate_ui)
+
+    def retranslate_ui(self) -> None:
+        self._req_sec_lbl.setText(tr("setup.required"))
+        self._opt_sec_lbl.setText(tr("setup.optional"))
+        self._recheck_btn.setText(tr("deps.recheck"))
+        self._shortcut_lbl.setText(tr("setup.create_shortcut"))
+        self._install_all_btn.setText(tr("setup.install_essentials"))
+        self._continue_btn.setText(tr("setup.continue"))
+        if self._results:
+            self._refresh_summary()
 
     def _on_continue(self) -> None:
         if self._shortcut_row.isVisible() and self._shortcut_toggle.isChecked():
@@ -314,19 +328,18 @@ class SetupView(QWidget):
         self._set_progress(target)
 
         if not missing_req:
-            self._title.setText("Tudo pronto")
+            self._title.setText(tr("setup.all_ready"))
             if missing_opt:
-                self._subtitle.setText(
-                    "Essenciais verificados. Itens opcionais podem ser instalados agora ou depois."
-                )
+                key = "setup.ready_with_optional" if len(missing_opt) == 1 else "setup.ready_with_optionals"
+                self._subtitle.setText(tr(key, missing=len(missing_opt)))
             else:
-                self._subtitle.setText(f"Todas as {total} dependências estão prontas no ambiente.")
+                self._subtitle.setText(tr("setup.all_ready"))
             self._install_all_btn.hide()
             self._continue_btn.setEnabled(True)
         else:
             count = len(missing_req)
-            word = "item essencial pendente" if count == 1 else "itens essenciais pendentes"
-            self._title.setText("Faltam dependências essenciais")
-            self._subtitle.setText(f"{count} {word}. Instale em 1 clique para continuar.")
+            key = "setup.missing_required" if count == 1 else "setup.missing_required_plural"
+            self._title.setText(tr(key, missing=count))
+            self._subtitle.setText(tr("setup.subtitle"))
             self._install_all_btn.show()
             self._continue_btn.setEnabled(False)

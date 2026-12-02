@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from baixar.downloader import count_batch_links
+from baixar.i18n import i18n, tr
 from baixar.theme import ThemePalette, theme_manager
 
 
@@ -89,7 +90,7 @@ class UrlInputBar(QFrame):
         row.setSpacing(6)
 
         self._input = _FadingLineEdit(self)
-        self._input.setPlaceholderText("Cole um link ou arraste um .txt...")
+        self._input.setPlaceholderText(tr("home.url_placeholder"))
         self._input.textChanged.connect(self._on_text_changed)
         self._input.returnPressed.connect(self.submitted.emit)
         row.addWidget(self._input, 1)
@@ -98,11 +99,11 @@ class UrlInputBar(QFrame):
         self._txt_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._txt_btn.setFixedHeight(28)
         self._txt_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._txt_btn.setToolTip("Carregar lista de links (.txt)")
+        self._txt_btn.setToolTip(tr("home.txt_tip"))
         self._txt_btn.clicked.connect(self._pick_txt_file)
         row.addWidget(self._txt_btn)
 
-        self._paste_btn = QPushButton("Colar", self)
+        self._paste_btn = QPushButton(tr("home.paste_tip").split()[0], self)
         self._paste_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._paste_btn.setFixedHeight(28)
         self._paste_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -110,6 +111,7 @@ class UrlInputBar(QFrame):
         row.addWidget(self._paste_btn)
 
         theme_manager.theme_changed.connect(self.apply_theme)
+        i18n.language_changed.connect(self._retranslate)
         self.apply_theme(theme_manager.current)
 
     @property
@@ -130,24 +132,23 @@ class UrlInputBar(QFrame):
         self.setAcceptDrops(enabled)
 
     def load_batch_file(self, path: Path) -> bool:
-        if not path.is_file() or path.suffix.lower() != ".txt":
-            self.invalid_batch.emit("Selecione um arquivo .txt válido com links.")
+        if path.suffix.lower() != ".txt" or not path.is_file():
+            self.invalid_batch.emit(tr("home.invalid_url"))
             return False
 
         count = count_batch_links(path)
         if count <= 0:
-            self.invalid_batch.emit(f"Nenhum link encontrado em {path.name}.")
+            self.invalid_batch.emit(tr("home.invalid_url"))
             return False
 
         self._batch_file = path
         self._batch_count = count
-        word = "link" if count == 1 else "links"
         self._input.setReadOnly(True)
-        self._input.setText(f"{path.name}  ·  {count} {word}")
+        self._input.setText(tr("home.batch_links", name=path.name, count=count))
         self._input.setCursorPosition(0)
         self._input.setToolTip(str(path))
         self._txt_btn.hide()
-        self._paste_btn.setText("Limpar")
+        self._paste_btn.setText(tr("home.clear"))
         self.activated.emit()
         self.changed.emit()
         return True
@@ -159,9 +160,20 @@ class UrlInputBar(QFrame):
         self._input.setToolTip("")
         self._input.clear()
         self._txt_btn.show()
-        self._paste_btn.setText("Colar")
+        self._paste_btn.setText(tr("home.paste_tip").split()[0])
         self._input.setFocus()
         self.changed.emit()
+
+    def _retranslate(self) -> None:
+        self._input.setPlaceholderText(tr("home.url_placeholder"))
+        self._txt_btn.setToolTip(tr("home.txt_tip"))
+        self._paste_btn.setToolTip(tr("home.paste_tip"))
+        if self._batch_file is not None:
+            self._paste_btn.setText(tr("home.clear"))
+            self._input.setText(tr("home.batch_links", name=self._batch_file.name, count=self._batch_count))
+        else:
+            has_text = bool(self._input.text().strip())
+            self._paste_btn.setText(tr("home.clear") if has_text else tr("home.paste_tip").split()[0])
 
     def apply_theme(self, pal: ThemePalette) -> None:
         bevel = f" border-top-color: {pal.bevel_top}; border-bottom: 2px solid {pal.bg};" if pal.is_3d else ""
@@ -189,7 +201,7 @@ class UrlInputBar(QFrame):
     def _on_text_changed(self, text: str) -> None:
         if self._batch_file is None:
             has_text = bool(text.strip())
-            self._paste_btn.setText("Limpar" if has_text else "Colar")
+            self._paste_btn.setText(tr("home.clear") if has_text else tr("home.paste_tip").split()[0])
             self._txt_btn.setVisible(not has_text)
             self.changed.emit()
 
@@ -211,7 +223,7 @@ class UrlInputBar(QFrame):
 
     def _pick_txt_file(self) -> None:
         chosen, _ = QFileDialog.getOpenFileName(
-            self, "Escolher lista de links (.txt)", "", "Arquivos de texto (*.txt);;Todos (*)"
+            self, tr("home.txt_dialog"), "", tr("home.txt_filter")
         )
         if chosen:
             self.load_batch_file(Path(chosen))

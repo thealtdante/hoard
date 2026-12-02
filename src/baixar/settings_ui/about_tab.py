@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushBu
 
 from baixar import __version__
 from baixar.deps.paths import platform_target
+from baixar.i18n import i18n, tr
 from baixar.theme import ThemePalette, theme_manager
 from baixar.window import recommended_shortcut
 
@@ -96,7 +97,7 @@ class AboutSettingsTab(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        os_name, arch = platform_target()
+        self._os_name, self._arch = platform_target()
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 4, 0, 0)
@@ -105,20 +106,19 @@ class AboutSettingsTab(QWidget):
         self._title = QLabel(f"Hoard  v{__version__}", self)
         layout.addWidget(self._title)
 
-        self._desc = QLabel(
-            "Downloader leve e multiplataforma em Python + PySide6 com yt-dlp, "
-            "ffmpeg, mutagen, detecção automática de runtime JS e Modo Turbo via aria2.",
-            self,
-        )
+        self._desc = QLabel(tr("about.subtitle"), self)
         self._desc.setWordWrap(True)
         layout.addWidget(self._desc)
 
-        self._platform = QLabel(f"Plataforma: {os_name} ({arch})", self)
+        self._platform = QLabel(
+            tr("about.version", version=__version__, platform=f"{self._os_name} ({self._arch})"),
+            self,
+        )
         layout.addWidget(self._platform)
 
         shortcut_row = QHBoxLayout()
         shortcut_row.setSpacing(8)
-        self._shortcut_prefix = QLabel("Atalho global:", self)
+        self._shortcut_prefix = QLabel(tr("about.shortcut"), self)
         shortcut_row.addWidget(self._shortcut_prefix)
 
         self._shortcut_badge = QFrame(self)
@@ -135,7 +135,7 @@ class AboutSettingsTab(QWidget):
         self._copy_cmd_btn.setFixedSize(22, 22)
         self._copy_cmd_btn.setIconSize(QSize(13, 13))
         self._copy_cmd_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._copy_cmd_btn.setToolTip("Copiar comando (--toggle) para configurar no atalho do sistema")
+        self._copy_cmd_btn.setToolTip(tr("about.copy_tip"))
         self._copy_cmd_btn.clicked.connect(self._copy_toggle_command)
         badge_layout.addWidget(self._copy_cmd_btn)
 
@@ -148,7 +148,7 @@ class AboutSettingsTab(QWidget):
         actions = QHBoxLayout()
         actions.setSpacing(8)
 
-        self._support_btn = QPushButton("  Apoie o projeto", self)
+        self._support_btn = QPushButton(f"  {tr('about.support')}", self)
         self._support_btn.setIconSize(QSize(15, 15))
         self._support_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._support_btn.setFixedHeight(32)
@@ -157,7 +157,7 @@ class AboutSettingsTab(QWidget):
         self._support_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(SUPPORT_URL)))
         actions.addWidget(self._support_btn)
 
-        self._sites_btn = QPushButton("  Sites suportados", self)
+        self._sites_btn = QPushButton(f"  {tr('about.sites')}", self)
         self._sites_btn.setIconSize(QSize(14, 14))
         self._sites_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._sites_btn.setFixedHeight(32)
@@ -171,7 +171,18 @@ class AboutSettingsTab(QWidget):
         layout.addStretch(1)
 
         theme_manager.theme_changed.connect(self.apply_theme)
+        i18n.language_changed.connect(self.retranslate_ui)
         self.apply_theme(theme_manager.current)
+
+    def retranslate_ui(self, _lang: str = "") -> None:
+        self._desc.setText(tr("about.subtitle"))
+        self._platform.setText(
+            tr("about.version", version=__version__, platform=f"{self._os_name} ({self._arch})")
+        )
+        self._shortcut_prefix.setText(tr("about.shortcut"))
+        self._copy_cmd_btn.setToolTip(tr("about.copy_tip"))
+        self._support_btn.setText(f"  {tr('about.support')}")
+        self._sites_btn.setText(f"  {tr('about.sites')}")
 
     def _copy_toggle_command(self) -> None:
         if getattr(sys, "frozen", False):
@@ -185,12 +196,12 @@ class AboutSettingsTab(QWidget):
         if clipboard is not None:
             clipboard.setText(cmd)
         self._copy_cmd_btn.setIcon(_clipboard_icon("#28C840", copied=True))
-        self._copy_cmd_btn.setToolTip("Comando copiado!")
+        self._copy_cmd_btn.setToolTip(tr("about.copied_tip"))
         QTimer.singleShot(1600, self._reset_copy_icon)
 
     def _reset_copy_icon(self) -> None:
         self._copy_cmd_btn.setIcon(_clipboard_icon(theme_manager.current.text_muted))
-        self._copy_cmd_btn.setToolTip("Copiar comando (--toggle) para configurar no atalho do sistema")
+        self._copy_cmd_btn.setToolTip(tr("about.copy_tip"))
 
     def apply_theme(self, pal: ThemePalette) -> None:
         self._title.setStyleSheet(

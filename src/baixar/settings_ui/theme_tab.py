@@ -15,7 +15,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from baixar.i18n import i18n, tr
 from baixar.theme import THEMES, ThemePalette, theme_manager
+
+_THEME_I18N_KEYS: dict[str, tuple[str, str]] = {
+    "default": ("theme.default", "theme.default_desc"),
+    "whitemode": ("theme.light", "theme.light_desc"),
+    "dark_oled_3d": ("theme.oled3d", "theme.oled3d_desc"),
+    "hoard_crimson": ("theme.hoard", "theme.hoard_desc"),
+    "nord_slate": ("theme.nord", "theme.nord_desc"),
+}
 
 
 class _SwatchDots(QWidget):
@@ -58,19 +67,28 @@ class _ThemeCard(QAbstractButton):
         text_col = QVBoxLayout()
         text_col.setContentsMargins(0, 0, 0, 0)
         text_col.setSpacing(1)
-        self._name = QLabel(target.name, self)
+        name_key, desc_key = _THEME_I18N_KEYS.get(target.key, ("", ""))
+        self._name = QLabel(tr(name_key) if name_key else target.name, self)
         self._name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self._name.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self._sub = QLabel(target.subtitle, self)
+        self._sub = QLabel(tr(desc_key) if desc_key else target.subtitle, self)
         self._sub.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self._sub.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         text_col.addWidget(self._name)
         text_col.addWidget(self._sub)
         layout.addLayout(text_col, 1)
 
-        self._badge = QLabel("Ativo", self)
+        self._badge = QLabel(tr("theme.active"), self)
         self._badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         layout.addWidget(self._badge)
+
+    def retranslate_ui(self) -> None:
+        name_key, desc_key = _THEME_I18N_KEYS.get(self.target_theme.key, ("", ""))
+        if name_key:
+            self._name.setText(tr(name_key))
+        if desc_key:
+            self._sub.setText(tr(desc_key))
+        self._badge.setText(tr("theme.active"))
 
     def apply_theme(self, active: ThemePalette) -> None:
         selected = active.key == self.target_theme.key
@@ -141,7 +159,12 @@ class ThemeSettingsTab(QWidget):
         outer.addWidget(scroll)
 
         theme_manager.theme_changed.connect(self.apply_theme)
+        i18n.language_changed.connect(self.retranslate_ui)
         self.apply_theme(theme_manager.current)
+
+    def retranslate_ui(self, _lang: str = "") -> None:
+        for card in self._cards:
+            card.retranslate_ui()
 
     def apply_theme(self, palette: ThemePalette) -> None:
         for card in self._cards:

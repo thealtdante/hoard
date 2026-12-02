@@ -5,16 +5,19 @@ from __future__ import annotations
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFrame, QLabel, QLineEdit, QVBoxLayout, QWidget
 
+from baixar.i18n import i18n, tr
 from baixar.settings_ui.widgets import SelectBox
 from baixar.theme import ThemePalette, theme_manager
 
-RATE_LIMIT_PRESETS: tuple[tuple[str, str], ...] = (
-    ("", "Ilimitado"),
-    ("2M", "2 MB/s"),
-    ("5M", "5 MB/s"),
-    ("10M", "10 MB/s"),
-    ("20M", "20 MB/s"),
-)
+
+def rate_limit_presets() -> tuple[tuple[str, str], ...]:
+    return (
+        ("", tr("net.rate_unlimited")),
+        ("2M", "2 MB/s"),
+        ("5M", "5 MB/s"),
+        ("10M", "10 MB/s"),
+        ("20M", "20 MB/s"),
+    )
 
 
 class NetworkSettingsTab(QWidget):
@@ -35,10 +38,11 @@ class NetworkSettingsTab(QWidget):
         # Rate limit
         rate_block = QVBoxLayout()
         rate_block.setSpacing(6)
-        rate_block.addWidget(self._make_label("Limite de velocidade"))
+        self._rate_lbl = self._make_label(tr("net.rate_limit"))
+        rate_block.addWidget(self._rate_lbl)
         self._rate_combo = SelectBox(self)
         self._rate_combo.setFixedHeight(32)
-        for code, text in RATE_LIMIT_PRESETS:
+        for code, text in rate_limit_presets():
             self._rate_combo.addItem(text, code)
         self._rate_combo.currentIndexChanged.connect(
             lambda _i: self.rate_limit_changed.emit(self.rate_limit)
@@ -51,19 +55,17 @@ class NetworkSettingsTab(QWidget):
         # Proxy
         proxy_block = QVBoxLayout()
         proxy_block.setSpacing(6)
-        proxy_block.addWidget(self._make_label("Proxy global (opcional)"))
+        self._proxy_lbl = self._make_label(tr("net.proxy"))
+        proxy_block.addWidget(self._proxy_lbl)
         self._proxy_edit = QLineEdit(self)
-        self._proxy_edit.setPlaceholderText("ex.: http://127.0.0.1:8080 ou socks5://127.0.0.1:1080")
+        self._proxy_edit.setPlaceholderText(tr("net.proxy_ph"))
         self._proxy_edit.setFixedHeight(32)
         self._proxy_edit.editingFinished.connect(
             lambda: self.proxy_changed.emit(self.proxy_url)
         )
         proxy_block.addWidget(self._proxy_edit)
 
-        self._proxy_desc = QLabel(
-            "Aplicado automaticamente a todos os downloads e verificações de duração.",
-            self,
-        )
+        self._proxy_desc = QLabel(tr("net.proxy_desc"), self)
         self._proxy_desc.setWordWrap(True)
         proxy_block.addWidget(self._proxy_desc)
         layout.addLayout(proxy_block)
@@ -71,7 +73,16 @@ class NetworkSettingsTab(QWidget):
         layout.addStretch(1)
 
         theme_manager.theme_changed.connect(self.apply_theme)
+        i18n.language_changed.connect(self.retranslate_ui)
         self.apply_theme(theme_manager.current)
+
+    def retranslate_ui(self, _lang: str = "") -> None:
+        self._rate_lbl.setText(tr("net.rate_limit"))
+        for idx, (_code, text) in enumerate(rate_limit_presets()):
+            self._rate_combo.setItemText(idx, text)
+        self._proxy_lbl.setText(tr("net.proxy"))
+        self._proxy_edit.setPlaceholderText(tr("net.proxy_ph"))
+        self._proxy_desc.setText(tr("net.proxy_desc"))
 
     @property
     def rate_limit(self) -> str:

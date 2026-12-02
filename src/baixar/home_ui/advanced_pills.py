@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QPushButton, QWidget
 
 from baixar.home_ui.advanced_state import AdvancedOptions
+from baixar.i18n import i18n, tr
 from baixar.theme import ThemePalette, theme_manager
 
 _TRIGGER_STYLE = (
@@ -37,7 +38,7 @@ class AdvancedBar(QWidget):
         self._layout.setContentsMargins(0, 0, 0, 0)
         self._layout.setSpacing(6)
 
-        self._trigger_btn = QPushButton("Avançado", self)
+        self._trigger_btn = QPushButton(tr("home.advanced"), self)
         self._trigger_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._trigger_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._trigger_btn.setStyleSheet(_TRIGGER_STYLE)
@@ -48,6 +49,7 @@ class AdvancedBar(QWidget):
         self._layout.addWidget(self._trigger_btn, 0, Qt.AlignmentFlag.AlignVCenter)
 
         theme_manager.theme_changed.connect(self.apply_theme)
+        i18n.language_changed.connect(lambda: self._trigger_btn.setText(tr("home.advanced")))
         self.apply_theme(theme_manager.current)
 
     def apply_theme(self, pal: ThemePalette) -> None:

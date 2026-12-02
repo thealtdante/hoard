@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
 from baixar.deps import DepResult, DepSpec, DepStatus
+from baixar.i18n import i18n, tr
 
 _INSTALLABLE_KEYS = frozenset({"yt-dlp", "ffmpeg", "ffprobe", "mutagen", "js_runtime", "aria2"})
 
@@ -110,7 +111,9 @@ class DepRowWidget(QWidget):
         )
         layout.addWidget(self._status_label)
 
-        self._action_btn = QPushButton("Instalar", self)
+        self._action_btn = QPushButton(tr("setup.btn_install"), self)
+        self._last_result: DepResult | None = None
+        i18n.language_changed.connect(self._retranslate)
         self._action_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._action_btn.setFixedHeight(24)
         self._action_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -128,6 +131,7 @@ class DepRowWidget(QWidget):
         layout.addWidget(self._action_btn)
 
     def apply_result(self, result: DepResult) -> None:
+        self._last_result = result
         self._icon.set_status(result.status)
 
         color_map = {
@@ -148,15 +152,19 @@ class DepRowWidget(QWidget):
 
         can_install = self.spec.key in _INSTALLABLE_KEYS
         if result.status in (DepStatus.MISSING, DepStatus.OPTIONAL_MISSING) and can_install:
-            self._action_btn.setText("Instalar")
+            self._action_btn.setText(tr("setup.btn_install"))
             self._action_btn.setEnabled(True)
             self._action_btn.show()
         elif result.status == DepStatus.ERROR and can_install:
-            self._action_btn.setText("Tentar")
+            self._action_btn.setText(tr("setup.btn_retry"))
             self._action_btn.setEnabled(True)
             self._action_btn.show()
         else:
             self._action_btn.hide()
+
+    def _retranslate(self) -> None:
+        if self._last_result is not None:
+            self.apply_result(self._last_result)
 
     def set_busy(self, busy: bool) -> None:
         if self._action_btn.isVisible():

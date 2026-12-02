@@ -21,6 +21,7 @@ from baixar.deps import (
 )
 from baixar.downloader import DownloadRequest, DownloadResult, DownloadWorker
 from baixar.home_ui import AdvancedModal, AdvancedOptions, HomeView
+from baixar.i18n import i18n
 from baixar.installer import install_native_app, uninstall_native_app
 from baixar.settings_ui import SettingsModal
 from baixar.setup_ui import SetupView, SplashView
@@ -76,6 +77,7 @@ def main() -> int:
 
     cfg = load_config()
     theme_manager.set_theme(cfg.theme)
+    i18n.set_language(cfg.language)
 
     window = FramelessWindow(title="Hoard")
     if not app_icon.isNull():
@@ -149,6 +151,7 @@ def main() -> int:
     gen = settings_modal.general_tab
     gen.download_dir_changed.connect(lambda p: _save_attr("download_dir", str(p)))
     gen.cache_dir_changed.connect(lambda p: _save_attr("cache_dir", str(p)))
+    gen.language_changed.connect(lambda lang: _save_attr("language", lang))
     gen.default_mode_changed.connect(lambda m: (_save_attr("default_mode", m), _on_default_format(m, cfg.default_audio_format if m == "audio" else cfg.default_video_format)))
     gen.default_format_changed.connect(_on_default_format)
     gen.quality_pref_changed.connect(lambda q: (_save_attr("quality_preference", q), home_view.set_default_quality(q, "video")))

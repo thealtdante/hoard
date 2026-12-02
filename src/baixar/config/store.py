@@ -12,6 +12,7 @@ from PySide6.QtCore import QStandardPaths
 @dataclass
 class AppConfig:
     theme: str = "default"
+    language: str = "pt"
     download_dir: str = ""
     cache_dir: str = ""
     default_mode: str = "video"
@@ -46,6 +47,7 @@ def load_config() -> AppConfig:
             return AppConfig()
         return AppConfig(
             theme=str(raw.get("theme", "default")),
+            language=str(raw.get("language", "pt")),
             download_dir=str(raw.get("download_dir", "")),
             cache_dir=str(raw.get("cache_dir", "")),
             default_mode=str(raw.get("default_mode", "video")),

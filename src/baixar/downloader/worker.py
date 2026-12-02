@@ -26,6 +26,7 @@ from baixar.downloader.parser import (
 )
 from baixar.downloader.postprocess_rescue import rescue_completed_media
 from baixar.downloader.types import DownloadProgress, DownloadRequest, DownloadResult
+from baixar.i18n import tr
 
 
 class DownloadWorker(QThread):
@@ -96,7 +97,7 @@ class DownloadWorker(QThread):
                 DownloadResult(
                     success=False,
                     output_dir=self._request.output_dir,
-                    error=f"Não foi possível acessar a pasta de destino: {exc}",
+                    error=tr("dl.dest_error", error=exc),
                 )
             )
             return
@@ -115,7 +116,7 @@ class DownloadWorker(QThread):
             self._request.advanced.clip_start,
             self._request.advanced.clip_end,
         )
-        self.progress_changed.emit(DownloadProgress(percent=0.0, stage="Iniciando download..."))
+        self.progress_changed.emit(DownloadProgress(percent=0.0, stage=tr("dl.starting")))
 
         try:
             proc = subprocess.Popen(
@@ -131,7 +132,7 @@ class DownloadWorker(QThread):
                 DownloadResult(
                     success=False,
                     output_dir=self._request.output_dir,
-                    error=f"Falha ao iniciar yt-dlp: {exc}",
+                    error=tr("dl.start_error", error=exc),
                 )
             )
             return
@@ -181,7 +182,7 @@ class DownloadWorker(QThread):
                 self.progress_changed.emit(
                     DownloadProgress(
                         percent=None,
-                        stage=f"[{batch_idx}/{batch_total}] Preparando...",
+                        stage=tr("dl.batch_item", idx=batch_idx, total=batch_total),
                         filename=current_file,
                     )
                 )
@@ -241,7 +242,7 @@ class DownloadWorker(QThread):
                 else ""
             )
             self.progress_changed.emit(
-                DownloadProgress(percent=100.0, stage="Concluído", filename=current_file)
+                DownloadProgress(percent=100.0, stage=tr("dl.done"), filename=current_file)
             )
             self.completed.emit(
                 DownloadResult(
@@ -261,7 +262,7 @@ class DownloadWorker(QThread):
             ok_count = max(0, total_eff - len(batch_errors))
             if ok_count > 0 or current_file:
                 self.progress_changed.emit(
-                    DownloadProgress(percent=100.0, stage="Lote concluído", filename=current_file)
+                    DownloadProgress(percent=100.0, stage=tr("dl.batch_done_warn"), filename=current_file)
                 )
                 self.completed.emit(
                     DownloadResult(
@@ -285,7 +286,7 @@ class DownloadWorker(QThread):
             rescued = rescue_completed_media(job_temp, self._request.output_dir, ffmpeg_path)
             if rescued:
                 self.progress_changed.emit(
-                    DownloadProgress(percent=100.0, stage="Concluído", filename=rescued)
+                    DownloadProgress(percent=100.0, stage=tr("dl.done"), filename=rescued)
                 )
                 self.completed.emit(
                     DownloadResult(
@@ -295,7 +296,7 @@ class DownloadWorker(QThread):
                     )
                 )
                 return
-            err = last_error or f"yt-dlp encerrou com código {code}."
+            err = last_error or tr("dl.exit_code", code=code)
             self.completed.emit(
                 DownloadResult(
                     success=False,
@@ -307,7 +308,7 @@ class DownloadWorker(QThread):
             final_path = self._request.output_dir / current_file
             if final_path.is_file() and final_path.stat().st_size > 0:
                 self.progress_changed.emit(
-                    DownloadProgress(percent=100.0, stage="Concluído", filename=current_file)
+                    DownloadProgress(percent=100.0, stage=tr("dl.done"), filename=current_file)
                 )
                 self.completed.emit(
                     DownloadResult(
@@ -317,12 +318,12 @@ class DownloadWorker(QThread):
                     )
                 )
                 return
-            err = f"yt-dlp encerrou com código {code}."
+            err = tr("dl.exit_code", code=code)
             self.completed.emit(
                 DownloadResult(success=False, output_dir=self._request.output_dir, error=err)
             )
         else:
-            err = last_error or f"yt-dlp encerrou com código {code}."
+            err = last_error or tr("dl.exit_code", code=code)
             self.completed.emit(
                 DownloadResult(
                     success=False,

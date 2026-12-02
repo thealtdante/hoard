@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from baixar.downloader.types import DownloadProgress
+from baixar.i18n import tr
 
 _YTDLP_PCT_RE = re.compile(
     r"\[download\]\s+(\d+(?:\.\d+)?)%"
@@ -89,13 +90,13 @@ def parse_progress_line(
     dest_match = _DEST_RE.search(text)
     if dest_match:
         name = Path(dest_match.group(1).strip().strip('"')).name
-        stage = "Finalizando mídia..." if "Merging" in text else "Baixando..."
+        stage = tr("dl.stage.finalizing") if "Merging" in text else tr("dl.stage.downloading")
         return DownloadProgress(percent=None, stage=stage, filename=name)
 
     already_match = _ALREADY_RE.search(text)
     if already_match:
         name = Path(already_match.group(1).strip().strip('"')).name
-        return DownloadProgress(percent=100.0, stage="Já baixado", filename=name)
+        return DownloadProgress(percent=100.0, stage=tr("dl.stage.already"), filename=name)
 
     # yt-dlp standard progress line
     yt_match = _YTDLP_PCT_RE.search(text)
@@ -109,7 +110,7 @@ def parse_progress_line(
             eta = ""
         return DownloadProgress(
             percent=pct,
-            stage="Baixando...",
+            stage=tr("dl.stage.downloading"),
             speed=speed,
             eta=eta,
             filename=current_file,
@@ -126,7 +127,7 @@ def parse_progress_line(
             eta = eta_m.group(1).strip() if eta_m else ""
             return DownloadProgress(
                 percent=pct,
-                stage="Baixando (Turbo)...",
+                stage=tr("dl.stage.turbo"),
                 speed=speed,
                 eta=eta,
                 filename=current_file,
@@ -147,7 +148,7 @@ def parse_progress_line(
         if clip_duration_sec and clip_duration_sec > 0:
             pct = min(99.5, max(0.0, (elapsed / clip_duration_sec) * 100.0))
 
-        stage = f"Recortando ({size_str})" if size_str else "Recortando..."
+        stage = tr("dl.stage.clipping_size", size=size_str) if size_str else tr("dl.stage.clipping")
         return DownloadProgress(
             percent=pct,
             stage=stage,
@@ -158,19 +159,19 @@ def parse_progress_line(
 
     # Extraction / manifest probing stages (so slow sites show live feedback)
     if "Downloading webpage" in text:
-        return DownloadProgress(percent=None, stage="Obtendo informações...", filename=current_file)
+        return DownloadProgress(percent=None, stage=tr("dl.stage.info"), filename=current_file)
     if "Downloading m3u8" in text or "Checking hls-" in text or "Downloading API" in text:
-        return DownloadProgress(percent=None, stage="Carregando stream...", filename=current_file)
+        return DownloadProgress(percent=None, stage=tr("dl.stage.stream"), filename=current_file)
 
     # Post-processing stages
     if text.startswith("[ExtractAudio]") or text.startswith("[VideoConvertor]"):
-        return DownloadProgress(percent=99.0, stage="Convertendo com ffmpeg...", filename=current_file)
+        return DownloadProgress(percent=99.0, stage=tr("dl.stage.ffmpeg"), filename=current_file)
     if text.startswith("[Merger]") or text.startswith("[Fixup"):
-        return DownloadProgress(percent=99.0, stage="Combinando vídeo e áudio...", filename=current_file)
+        return DownloadProgress(percent=99.0, stage=tr("dl.stage.merging"), filename=current_file)
     if text.startswith("[Metadata]") or text.startswith("[EmbedThumbnail]"):
-        return DownloadProgress(percent=99.0, stage="Embutindo capa e metadados...", filename=current_file)
+        return DownloadProgress(percent=99.0, stage=tr("dl.stage.metadata"), filename=current_file)
     if text.startswith("[SponsorBlock]"):
-        return DownloadProgress(percent=99.0, stage="Aplicando SponsorBlock...", filename=current_file)
+        return DownloadProgress(percent=99.0, stage=tr("dl.stage.sponsorblock"), filename=current_file)
 
     return None
 
@@ -191,15 +192,15 @@ def humanize_ytdlp_error(raw: str) -> str:
 
     low = body.lower()
     if "authentication is required" in low or "sign in" in low or "cookies" in low:
-        reason = "requer login/cookies"
+        reason = tr("dl.err.auth")
     elif "403" in low or "forbidden" in low or "tls fingerprint" in low:
-        reason = "bloqueado (403)"
+        reason = tr("dl.err.403")
     elif "client challenge" in low or "impersonat" in low:
-        reason = "bloqueio anti-bot"
+        reason = tr("dl.err.antibot")
     elif "404" in low or "unavailable" in low or "not available" in low:
-        reason = "indisponível"
+        reason = tr("dl.err.unavailable")
     elif "timed out" in low or "timeout" in low:
-        reason = "tempo esgotado"
+        reason = tr("dl.err.timeout")
     else:
         reason = body[:44] + ("…" if len(body) > 44 else "")
 
@@ -212,8 +213,8 @@ def format_batch_summary(total: int, errors: list[str]) -> str:
     total_eff = max(total, failed)
     ok = max(0, total_eff - failed)
     if failed == 0:
-        return f"Lote concluído · {ok}/{total_eff} baixados"
+        return tr("dl.batch.ok_only", ok=ok, total=total_eff)
     details = "; ".join(errors[:4])
     if failed > 4:
         details += f"; +{failed - 4}"
-    return f"{ok}/{total_eff} concluídos · {failed} falharam ({details})"
+    return tr("dl.batch.with_err", ok=ok, total=total_eff, failed=failed, details=details)

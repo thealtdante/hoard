@@ -24,6 +24,7 @@ from baixar.home_ui.pixel_logo import PixelHoardLogo
 from baixar.home_ui.quality_slider import QualitySlider
 from baixar.home_ui.update_banner import UpdateBanner
 from baixar.home_ui.url_input import UrlInputBar
+from baixar.i18n import i18n, tr
 from baixar.settings_ui import GearIconButton
 from baixar.theme import ThemePalette, theme_manager
 
@@ -103,7 +104,7 @@ class HomeView(QWidget):
         layout.addWidget(self._options_card)
 
         # 3. Primary Download / Cancel button
-        self._download_btn = QPushButton("Download", panel)
+        self._download_btn = QPushButton(tr("home.download"), panel)
         self._download_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._download_btn.setFixedHeight(44)
         self._download_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -133,7 +134,7 @@ class HomeView(QWidget):
         self._hint_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         info_row.addWidget(self._hint_label, 1)
 
-        self._open_dir_btn = QPushButton("Abrir pasta", self._status_box)
+        self._open_dir_btn = QPushButton(tr("home.open_folder"), self._status_box)
         self._open_dir_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._open_dir_btn.setFixedHeight(22)
         self._open_dir_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -173,7 +174,13 @@ class HomeView(QWidget):
         root.addWidget(self._footer)
 
         theme_manager.theme_changed.connect(self.apply_theme)
+        i18n.language_changed.connect(self._retranslate)
         self.apply_theme(theme_manager.current)
+
+    def _retranslate(self) -> None:
+        self._download_btn.setText(tr("home.cancel") if self._is_downloading else tr("home.download"))
+        self._open_dir_btn.setText(tr("home.open_folder"))
+        self.sync_advanced_pills()
 
     def apply_theme(self, pal: ThemePalette) -> None:
         bevel_card = f" border-top-color: {pal.bevel_top}; border-bottom: 2px solid {pal.bg};" if pal.is_3d else ""
@@ -267,12 +274,12 @@ class HomeView(QWidget):
         self._url_bar.set_interactive(not active)
         self._format_picker.setEnabled(not active)
         self._quality_slider.setEnabled(not active)
-        self._download_btn.setText("Cancelar" if active else "Download")
+        self._download_btn.setText(tr("home.cancel") if active else tr("home.download"))
         if active:
             self._open_dir_btn.hide()
             self._progress_bar.setRange(0, 0)
             self._progress_bar.show()
-            self._hint_label.setText("Iniciando download...")
+            self._hint_label.setText(tr("dl.starting"))
             self._status_box.show()
             self._logo.set_download_progress(0.02)
         else:
@@ -300,7 +307,7 @@ class HomeView(QWidget):
 
         if result.cancelled:
             self._progress_bar.hide()
-            self._hint_label.setText("Download cancelado.")
+            self._hint_label.setText(tr("home.cancelled"))
             return
 
         if result.success:
@@ -311,13 +318,13 @@ class HomeView(QWidget):
                 self._hint_label.setText(result.summary)
             else:
                 name = result.filename[:42] + ("…" if len(result.filename) > 42 else "")
-                self._hint_label.setText(f"Concluído · {name}" if name else "Download concluído!")
+                self._hint_label.setText(tr("home.done_with_name", name=name) if name else tr("home.done"))
             self._open_dir_btn.show()
             self._logo.trigger_pulse()
         else:
             self._progress_bar.hide()
             self._open_dir_btn.hide()
-            self._hint_label.setText(f"Erro: {result.error}")
+            self._hint_label.setText(tr("home.error_prefix", error=result.error))
 
     def _show_hint(self, msg: str) -> None:
         self._progress_bar.hide()
@@ -335,14 +342,14 @@ class HomeView(QWidget):
 
     def _on_download_clicked(self) -> None:
         if self._is_downloading:
-            self._hint_label.setText("Cancelando...")
+            self._hint_label.setText(tr("home.cancelling"))
             self.cancel_requested.emit()
             return
 
         batch_file = self._url_bar.batch_file
         url = self._url_bar.url_text
         if batch_file is None and not url:
-            self._show_hint("Cole um link ou carregue um arquivo .txt para iniciar.")
+            self._show_hint(tr("home.invalid_url"))
             self._url_bar.focus_input()
             return
 

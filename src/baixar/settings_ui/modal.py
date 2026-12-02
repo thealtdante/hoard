@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from baixar.deps import DepResult, DepStatus
+from baixar.i18n import i18n, tr
 from baixar.settings_ui.about_tab import AboutSettingsTab
 from baixar.settings_ui.deps_tab import DepsSettingsTab
 from baixar.settings_ui.general_tab import GeneralSettingsTab
@@ -75,7 +76,7 @@ class SettingsModal(QWidget):
         side_layout.setContentsMargins(10, 14, 10, 14)
         side_layout.setSpacing(4)
 
-        self._side_title = QLabel("CONFIGURAÇÕES", sidebar)
+        self._side_title = QLabel(tr("set.sidebar"), sidebar)
         side_layout.addWidget(self._side_title)
 
         self._nav_group = QButtonGroup(self)
@@ -89,7 +90,7 @@ class SettingsModal(QWidget):
 
         top_bar = QHBoxLayout()
         top_bar.setContentsMargins(0, 0, 0, 0)
-        self._section_title = QLabel("Geral", right)
+        self._section_title = QLabel(tr("set.tab.general"), right)
         self._section_title.setStyleSheet(
             "color: #F2F2F2; font-size: 15px; font-weight: 600; background: transparent;"
         )
@@ -117,14 +118,21 @@ class SettingsModal(QWidget):
         self.deps_tab.deps_updated.connect(self._on_deps_updated)
         self.general_tab.install_aria2_requested.connect(self._open_deps_and_install_aria2)
 
+        self._tab_keys = (
+            "set.tab.general",
+            "set.tab.network",
+            "set.tab.deps",
+            "set.tab.theme",
+            "set.tab.about",
+        )
         self._nav_buttons: list[QPushButton] = []
-        for idx, label in enumerate(("Geral", "Rede", "Dependências", "Tema", "Sobre")):
-            btn = QPushButton(label, sidebar)
+        for idx, key in enumerate(self._tab_keys):
+            btn = QPushButton(tr(key), sidebar)
             btn.setCheckable(True)
             btn.setChecked(idx == 0)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            btn.clicked.connect(lambda _=False, i=idx, t=label: self._select_tab(i, t))
+            btn.clicked.connect(lambda _=False, i=idx, k=key: self._select_tab(i, tr(k)))
             self._nav_group.addButton(btn, idx)
             self._nav_buttons.append(btn)
             side_layout.addWidget(btn)
@@ -140,7 +148,16 @@ class SettingsModal(QWidget):
         outer.addStretch(1)
 
         theme_manager.theme_changed.connect(self.apply_theme)
+        i18n.language_changed.connect(self.retranslate_ui)
         self.apply_theme(theme_manager.current)
+
+    def retranslate_ui(self, _lang: str = "") -> None:
+        self._side_title.setText(tr("set.sidebar"))
+        for idx, key in enumerate(self._tab_keys):
+            self._nav_buttons[idx].setText(tr(key))
+        current_idx = self._pages.currentIndex()
+        if 0 <= current_idx < len(self._tab_keys):
+            self._section_title.setText(tr(self._tab_keys[current_idx]))
 
     def apply_theme(self, pal: ThemePalette) -> None:
         self._backdrop_color = QColor(*pal.backdrop_rgba)
@@ -191,7 +208,7 @@ class SettingsModal(QWidget):
 
     def _open_deps_and_install_aria2(self) -> None:
         self._nav_buttons[2].setChecked(True)
-        self._select_tab(2, "Dependências")
+        self._select_tab(2, tr("set.tab.deps"))
         self.deps_tab.install_dependency("aria2")
 
     def _select_tab(self, index: int, title: str) -> None:

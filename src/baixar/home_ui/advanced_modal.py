@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 from baixar.deps import DepResult
 from baixar.home_ui.advanced_form import AdvancedForm
 from baixar.home_ui.advanced_state import AdvancedOptions
+from baixar.i18n import i18n, tr
 from baixar.settings_ui import CloseIconButton
 from baixar.theme import ThemePalette, theme_manager
 
@@ -56,11 +57,11 @@ class AdvancedModal(QWidget):
 
         # Header
         header = QHBoxLayout()
-        self._title = QLabel("Modo Avançado", self._card)
+        self._title = QLabel(tr("adv.title"), self._card)
         header.addWidget(self._title)
         header.addStretch(1)
 
-        self._reset_btn = QPushButton("Restaurar", self._card)
+        self._reset_btn = QPushButton(tr("adv.reset"), self._card)
         self._reset_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._reset_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._reset_btn.clicked.connect(self._reset_defaults)
@@ -84,7 +85,7 @@ class AdvancedModal(QWidget):
         # Footer
         footer = QHBoxLayout()
         footer.addStretch(1)
-        self._apply_btn = QPushButton("Aplicar", self._card)
+        self._apply_btn = QPushButton(tr("adv.apply"), self._card)
         self._apply_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._apply_btn.setFixedHeight(32)
         self._apply_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -99,7 +100,13 @@ class AdvancedModal(QWidget):
 
         self._form.load_options(self._options)
         theme_manager.theme_changed.connect(self.apply_theme)
+        i18n.language_changed.connect(self._retranslate)
         self.apply_theme(theme_manager.current)
+
+    def _retranslate(self) -> None:
+        self._title.setText(tr("adv.title"))
+        self._reset_btn.setText(tr("adv.reset"))
+        self._apply_btn.setText(tr("adv.apply"))
 
     def apply_theme(self, pal: ThemePalette) -> None:
         self._backdrop_color = QColor(*pal.backdrop_rgba)

@@ -9,6 +9,7 @@ from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon, QWidget
 
 from baixar.assets import icon_path
+from baixar.i18n import i18n, tr
 
 
 def recommended_shortcut() -> str:
@@ -29,26 +30,33 @@ class HoardTrayIcon(QSystemTrayIcon):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(_build_tray_icon(), parent)
-        self.setToolTip(f"Hoard  ({recommended_shortcut()})")
+        self.setToolTip(tr("tray.tooltip", shortcut=recommended_shortcut()))
 
         menu = QMenu()
-        toggle_action = QAction("Mostrar / Ocultar Hoard", menu)
-        toggle_action.triggered.connect(self.toggle_requested.emit)
-        menu.addAction(toggle_action)
+        self._toggle_action = QAction(tr("tray.toggle"), menu)
+        self._toggle_action.triggered.connect(self.toggle_requested.emit)
+        menu.addAction(self._toggle_action)
 
-        shortcut_action = QAction(f"Atalho: {recommended_shortcut()}", menu)
-        shortcut_action.setEnabled(False)
-        menu.addAction(shortcut_action)
+        self._shortcut_action = QAction(tr("tray.shortcut", shortcut=recommended_shortcut()), menu)
+        self._shortcut_action.setEnabled(False)
+        menu.addAction(self._shortcut_action)
 
         menu.addSeparator()
 
-        quit_action = QAction("Sair", menu)
-        quit_action.triggered.connect(self.quit_requested.emit)
-        menu.addAction(quit_action)
+        self._quit_action = QAction(tr("tray.quit"), menu)
+        self._quit_action.triggered.connect(self.quit_requested.emit)
+        menu.addAction(self._quit_action)
 
         self._menu = menu
         self.setContextMenu(menu)
         self.activated.connect(self._on_activated)
+        i18n.language_changed.connect(self.retranslate_ui)
+
+    def retranslate_ui(self, _lang: str = "") -> None:
+        self.setToolTip(tr("tray.tooltip", shortcut=recommended_shortcut()))
+        self._toggle_action.setText(tr("tray.toggle"))
+        self._shortcut_action.setText(tr("tray.shortcut", shortcut=recommended_shortcut()))
+        self._quit_action.setText(tr("tray.quit"))
 
     def _on_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         if reason in (

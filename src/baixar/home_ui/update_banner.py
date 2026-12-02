@@ -5,6 +5,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QWidget
 
+from baixar.i18n import i18n, tr
 from baixar.settings_ui import CloseIconButton
 from baixar.theme import ThemePalette, theme_manager
 
@@ -41,31 +42,39 @@ class UpdateBanner(QFrame):
         self._close_btn.clicked.connect(self.hide)
         layout.addWidget(self._close_btn)
 
+        self._latest_version = ""
+        i18n.language_changed.connect(self._retranslate)
         theme_manager.theme_changed.connect(self.apply_theme)
         self.apply_theme(theme_manager.current)
 
     def show_update(self, version: str) -> None:
-        self._msg.setText(f"Nova versão do yt-dlp disponível ({version})")
-        self._update_btn.setText("Atualizar")
+        self._latest_version = version
+        self._msg.setText(tr("banner.update_msg", version=version))
+        self._update_btn.setText(tr("banner.update_btn"))
         self._update_btn.setEnabled(True)
         self._update_btn.show()
         self.show()
 
     def set_updating(self, pct: int | None = None) -> None:
         self._update_btn.setEnabled(False)
-        self._update_btn.setText(f"{pct}%" if pct is not None else "Atualizando...")
-        self._msg.setText("Atualizando yt-dlp...")
+        self._update_btn.setText(f"{pct}%" if pct is not None else tr("banner.updating"))
+        self._msg.setText(tr("banner.updating"))
 
     def show_done(self, version: str, error: str = "") -> None:
         if error:
-            self._msg.setText(f"Falha ao atualizar yt-dlp: {error}")
-            self._update_btn.setText("Tentar")
+            self._msg.setText(tr("banner.update_fail"))
+            self._update_btn.setText(tr("setup.btn_retry"))
             self._update_btn.setEnabled(True)
             return
-        ver = f" ({version})" if version else ""
-        self._msg.setText(f"yt-dlp atualizado{ver}!")
+        self._msg.setText(tr("banner.updated", version=version) if version else tr("deps.update_ok"))
         self._update_btn.hide()
         QTimer.singleShot(2500, self.hide)
+
+    def _retranslate(self) -> None:
+        if self.isVisible() and self._latest_version and self._update_btn.isVisible():
+            self._msg.setText(tr("banner.update_msg", version=self._latest_version))
+            if self._update_btn.isEnabled():
+                self._update_btn.setText(tr("banner.update_btn"))
 
     def apply_theme(self, pal: ThemePalette) -> None:
         self.setStyleSheet(

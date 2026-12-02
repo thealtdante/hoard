@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
 
+from baixar.i18n import i18n, tr
 from baixar.theme import ThemePalette, theme_manager
 
 
@@ -76,7 +77,7 @@ class QualitySlider(QWidget):
         header = QHBoxLayout()
         header.setContentsMargins(0, 0, 0, 0)
 
-        self._title = QLabel("QUALIDADE", self)
+        self._title = QLabel(tr("home.quality"), self)
         header.addWidget(self._title)
         header.addStretch(1)
 
@@ -100,7 +101,20 @@ class QualitySlider(QWidget):
 
         self.set_mode_and_format("video", "MP4")
         theme_manager.theme_changed.connect(self.apply_theme)
+        i18n.language_changed.connect(self._retranslate)
         self.apply_theme(theme_manager.current)
+
+    def _retranslate(self) -> None:
+        self._title.setText(tr("home.quality"))
+        for lbl in self._tick_labels:
+            if lbl.text() in ("Melhor", "Best"):
+                lbl.setText(tr("home.quality.best_short"))
+        opt = self._options[self._slider.value()] if self._options else None
+        if opt is not None:
+            if opt.code == "best":
+                self._value_badge.setText(tr("home.quality.max"))
+            elif opt.code in ("flac", "wav"):
+                self._value_badge.setText(tr("home.quality.lossless", fmt=opt.code.upper()))
 
     def apply_theme(self, pal: ThemePalette) -> None:
         self._title.setStyleSheet(

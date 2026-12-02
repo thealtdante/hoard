@@ -6,6 +6,7 @@ from PySide6.QtCore import QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
+from baixar.i18n import i18n, tr
 from baixar.theme import ThemePalette, theme_manager
 
 
@@ -62,13 +63,14 @@ class SplashView(QWidget):
         self._ring = _LoadingRing(self)
         layout.addWidget(self._ring, 0, Qt.AlignmentFlag.AlignHCenter)
 
-        self._label = QLabel("Carregando...", self)
+        self._label = QLabel(tr("splash.checking"), self)
         self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self._label, 0, Qt.AlignmentFlag.AlignHCenter)
 
         layout.addStretch(1)
 
         theme_manager.theme_changed.connect(self.apply_theme)
+        i18n.language_changed.connect(lambda: self._label.setText(tr("splash.checking")))
         self.apply_theme(theme_manager.current)
 
     def apply_theme(self, pal: ThemePalette) -> None:

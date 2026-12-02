@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from baixar.i18n import i18n, tr
 from baixar.theme import ThemePalette, theme_manager
 
 VIDEO_FORMATS: tuple[str, ...] = ("MP4", "MKV", "WEBM", "MOV")
@@ -43,8 +44,8 @@ class FormatPicker(QWidget):
         self._mode_group = QButtonGroup(self)
         self._mode_group.setExclusive(True)
 
-        self._video_btn = self._make_mode_button("Vídeo", "video", checked=True)
-        self._audio_btn = self._make_mode_button("Áudio", "audio", checked=False)
+        self._video_btn = self._make_mode_button(tr("home.video"), "video", checked=True)
+        self._audio_btn = self._make_mode_button(tr("home.audio"), "audio", checked=False)
         mode_layout.addWidget(self._video_btn, 1)
         mode_layout.addWidget(self._audio_btn, 1)
         layout.addWidget(self._mode_frame)
@@ -64,7 +65,13 @@ class FormatPicker(QWidget):
         self._chip_style = ""
         self._rebuild_chips()
         theme_manager.theme_changed.connect(self.apply_theme)
+        i18n.language_changed.connect(self._retranslate)
         self.apply_theme(theme_manager.current)
+
+    def _retranslate(self) -> None:
+        self._video_btn.setText(tr("home.video"))
+        self._audio_btn.setText(tr("home.audio"))
+        self._fmt_label.setText(tr("home.format"))
 
     def apply_theme(self, pal: ThemePalette) -> None:
         self._mode_frame.setStyleSheet(

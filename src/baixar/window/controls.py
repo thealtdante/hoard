@@ -6,6 +6,7 @@ from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QAbstractButton, QHBoxLayout, QWidget
 
+from baixar.i18n import i18n, tr
 from baixar.theme import theme_manager
 
 
@@ -41,7 +42,7 @@ class _WindowIconButton(QAbstractButton):
     def set_maximized_state(self, maximized: bool) -> None:
         if self._is_maximized != maximized:
             self._is_maximized = maximized
-            self.setToolTip("Restaurar" if maximized else "Maximizar")
+            self.setToolTip(tr("win.restore") if maximized else tr("win.maximize"))
             self.update()
 
     def enterEvent(self, event: QEvent) -> None:
@@ -119,9 +120,9 @@ class WindowControls(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(2)
 
-        self._min_btn = _WindowIconButton("minimize", "Minimizar", parent=self)
-        self._max_btn = _WindowIconButton("maximize", "Maximizar", parent=self)
-        self._close_btn = _WindowIconButton("close", "Fechar", danger=True, parent=self)
+        self._min_btn = _WindowIconButton("minimize", tr("win.minimize"), parent=self)
+        self._max_btn = _WindowIconButton("maximize", tr("win.maximize"), parent=self)
+        self._close_btn = _WindowIconButton("close", tr("win.close"), danger=True, parent=self)
 
         self._min_btn.clicked.connect(self.minimize_clicked)
         self._max_btn.clicked.connect(self.maximize_clicked)
@@ -132,6 +133,14 @@ class WindowControls(QWidget):
         layout.addWidget(self._close_btn)
 
         self._buttons = (self._min_btn, self._max_btn, self._close_btn)
+        i18n.language_changed.connect(self.retranslate_ui)
+
+    def retranslate_ui(self, _lang: str = "") -> None:
+        self._min_btn.setToolTip(tr("win.minimize"))
+        self._max_btn.setToolTip(
+            tr("win.restore") if self._max_btn._is_maximized else tr("win.maximize")
+        )
+        self._close_btn.setToolTip(tr("win.close"))
 
     def set_maximized(self, maximized: bool) -> None:
         self._max_btn.set_maximized_state(maximized)

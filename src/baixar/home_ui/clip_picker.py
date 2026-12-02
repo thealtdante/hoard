@@ -16,6 +16,7 @@ from baixar.deps import DepResult
 from baixar.downloader import DurationProbeWorker
 from baixar.downloader.parser import parse_timestamp_sec
 from baixar.home_ui.range_slider import RangeSlider, format_timestamp
+from baixar.i18n import i18n, tr
 from baixar.settings_ui import ToggleSwitch
 from baixar.theme import ThemePalette, theme_manager
 
@@ -41,21 +42,21 @@ class ClipPicker(QWidget):
         # Header: section title + summary + Detect / Clear actions
         top = QHBoxLayout()
         top.setSpacing(6)
-        self._section_lbl = QLabel("RECORTE (CLIP)", self)
+        self._section_lbl = QLabel(tr("adv.clip_sec"), self)
         top.addWidget(self._section_lbl)
 
         self._summary_lbl = QLabel("", self)
         top.addWidget(self._summary_lbl)
         top.addStretch(1)
 
-        self._detect_btn = QPushButton("Detectar duração", self)
+        self._detect_btn = QPushButton(tr("adv.detect_dur"), self)
         self._detect_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._detect_btn.setFixedHeight(22)
         self._detect_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._detect_btn.clicked.connect(self._probe_now)
         top.addWidget(self._detect_btn)
 
-        self._clear_btn = QPushButton("Limpar", self)
+        self._clear_btn = QPushButton(tr("home.clear"), self)
         self._clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._clear_btn.setFixedHeight(22)
         self._clear_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -73,7 +74,7 @@ class ClipPicker(QWidget):
         inputs_row = QHBoxLayout()
         inputs_row.setSpacing(8)
         self._start_edit = QLineEdit(self)
-        self._start_edit.setPlaceholderText("Início  (ex.: 00:15)")
+        self._start_edit.setPlaceholderText(tr("adv.start_ph"))
         self._start_edit.setFixedHeight(32)
         self._start_edit.textEdited.connect(self._on_manual_edited)
         inputs_row.addWidget(self._start_edit, 1)
@@ -82,7 +83,7 @@ class ClipPicker(QWidget):
         inputs_row.addWidget(self._arrow_lbl)
 
         self._end_edit = QLineEdit(self)
-        self._end_edit.setPlaceholderText("Fim  (ex.: 01:40)")
+        self._end_edit.setPlaceholderText(tr("adv.end_ph"))
         self._end_edit.setFixedHeight(32)
         self._end_edit.textEdited.connect(self._on_manual_edited)
         inputs_row.addWidget(self._end_edit, 1)
@@ -90,7 +91,7 @@ class ClipPicker(QWidget):
 
         # Precise cut toggle
         precise_row = QHBoxLayout()
-        self._precise_lbl = QLabel("Corte preciso (reencoda no segundo exato)", self)
+        self._precise_lbl = QLabel(tr("adv.clip_precise"), self)
         precise_row.addWidget(self._precise_lbl)
         precise_row.addStretch(1)
         self._precise_toggle = ToggleSwitch(checked=True, parent=self)
@@ -98,7 +99,19 @@ class ClipPicker(QWidget):
         layout.addLayout(precise_row)
 
         theme_manager.theme_changed.connect(self.apply_theme)
+        i18n.language_changed.connect(self.retranslate_ui)
         self.apply_theme(theme_manager.current)
+
+    def retranslate_ui(self, _lang: str = "") -> None:
+        self._section_lbl.setText(tr("adv.clip_sec"))
+        self._detect_btn.setText(
+            tr("adv.detect_dur") if self._detect_btn.isEnabled() else tr("adv.detecting")
+        )
+        self._clear_btn.setText(tr("home.clear"))
+        self._start_edit.setPlaceholderText(tr("adv.start_ph"))
+        self._end_edit.setPlaceholderText(tr("adv.end_ph"))
+        self._precise_lbl.setText(tr("adv.clip_precise"))
+        self._refresh_summary()
 
     def _is_full_span(self) -> bool:
         if not self._known_duration:
@@ -176,7 +189,7 @@ class ClipPicker(QWidget):
         if self._probe_worker is not None and self._probe_worker.isRunning():
             return
         self._detect_btn.setEnabled(False)
-        self._detect_btn.setText("Detectando...")
+        self._detect_btn.setText(tr("adv.detecting"))
         self._probe_worker = DurationProbeWorker(
             self._url,
             self._deps,
@@ -191,13 +204,13 @@ class ClipPicker(QWidget):
     def _on_duration_found(self, url: str, duration: float) -> None:
         self._probed_urls[url] = duration
         self._detect_btn.setEnabled(True)
-        self._detect_btn.setText("Detectar duração")
+        self._detect_btn.setText(tr("adv.detect_dur"))
         if url == self._url:
             self._apply_detected_duration(duration)
 
     def _on_probe_failed(self, _url: str) -> None:
         self._detect_btn.setEnabled(True)
-        self._detect_btn.setText("Detectar duração")
+        self._detect_btn.setText(tr("adv.detect_dur"))
 
     def _apply_detected_duration(self, duration: float) -> None:
         self._known_duration = duration
@@ -240,14 +253,14 @@ class ClipPicker(QWidget):
         has_clip = bool(self.clip_start or self.clip_end)
         self._clear_btn.setVisible(has_clip)
         if not has_clip and self._known_duration:
-            self._summary_lbl.setText(f"·  Total {format_timestamp(self._known_duration)}")
+            self._summary_lbl.setText(tr("adv.clip_total", duration=format_timestamp(self._known_duration)))
             return
         s_val = parse_timestamp_sec(self.clip_start) or 0.0
         e_val = parse_timestamp_sec(self.clip_end)
         if e_val is not None and e_val > s_val:
-            self._summary_lbl.setText(f"·  Trecho {format_timestamp(e_val - s_val)}")
+            self._summary_lbl.setText(tr("adv.clip_range", duration=format_timestamp(e_val - s_val)))
         elif self._known_duration:
-            self._summary_lbl.setText(f"·  Total {format_timestamp(self._known_duration)}")
+            self._summary_lbl.setText(tr("adv.clip_total", duration=format_timestamp(self._known_duration)))
         else:
             self._summary_lbl.setText("")
 
