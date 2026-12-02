@@ -24,7 +24,7 @@ def _fake_deps(with_aria2: bool = True) -> dict[str, DepResult]:
         "yt-dlp": DepResult("yt-dlp", "yt-dlp", DepStatus.OK, True, "2026.1", "sistema", Path("yt-dlp")),
         "ffmpeg": DepResult("ffmpeg", "ffmpeg", DepStatus.OK, True, "7.0", "sistema", Path("ffmpeg")),
         "ffprobe": DepResult("ffprobe", "ffprobe", DepStatus.OK, True, "7.0", "sistema", Path("ffprobe")),
-        "js_runtime": DepResult("js_runtime", "JS Runtime", DepStatus.OK, False, "node 22.0", "sistema", Path("/usr/bin/node")),
+        "js_runtime": DepResult("js_runtime", "JS Runtime", DepStatus.OK, False, "node 22.0", "sistema", Path("node")),
     }
     if with_aria2:
         deps["aria2"] = DepResult("aria2", "aria2", DepStatus.OK, False, "1.37", "sistema", Path("aria2c"))
@@ -52,7 +52,7 @@ class TestCommandBuilder(unittest.TestCase):
         self.assertIn("--force-overwrites", argv)
         self.assertIn("%(title).100B [%(id)s 1080p].%(ext)s", argv)
         self.assertIn("--js-runtimes", argv)
-        self.assertIn("node:/usr/bin/node", argv)
+        self.assertIn("node:node", argv)
 
     def test_clip_disables_aria2_automatically(self) -> None:
         adv = AdvancedOptions(clip_start="00:15", clip_end="01:30")
