@@ -88,13 +88,20 @@ def _install_linux(python_exe: Path) -> list[Path]:
         same_file = launcher.exists() and launcher.resolve() == target.resolve()
     except OSError:
         same_file = False
-    if not same_file:
+    is_existing_binary = False
+    if launcher.is_file():
+        try:
+            is_existing_binary = launcher.read_bytes()[:4] == b"\x7fELF"
+        except OSError:
+            pass
+    if not same_file and not is_existing_binary:
         launcher.write_text(
             f'#!/usr/bin/env sh\nexec {exec_cmd} "$@"\n',
             encoding="utf-8",
         )
         launcher.chmod(launcher.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-    installed.append(launcher)
+    if not is_existing_binary or same_file:
+        installed.append(launcher)
 
     desktop_file = apps_dir / "hoard.desktop"
     desktop_file.write_text(
