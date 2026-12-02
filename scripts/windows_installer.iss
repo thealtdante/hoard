@@ -1,5 +1,5 @@
 #define MyAppName "Hoard"
-#define MyAppVersion "0.1.1"
+#define MyAppVersion "0.1.2"
 #define MyAppExeName "Hoard-windows-x86_64.exe"
 
 [Setup]
