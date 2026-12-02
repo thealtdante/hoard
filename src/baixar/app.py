@@ -26,6 +26,7 @@ from baixar.installer import install_native_app, uninstall_native_app
 from baixar.settings_ui import SettingsModal
 from baixar.setup_ui import SetupView, SplashView
 from baixar.theme import ThemePalette, theme_manager
+from baixar.updater import AppUpdateController
 from baixar.window import FramelessWindow, HoardTrayIcon, SingleInstanceBridge
 
 
@@ -106,7 +107,13 @@ def main() -> int:
     settings_modal = SettingsModal(host=window.body)
     settings_modal.general_tab.apply_saved(cfg)
     settings_modal.network_tab.apply_saved(cfg.rate_limit, cfg.proxy_url)
+    settings_modal.about_tab.set_auto_update(cfg.auto_update)
     home_view.settings_requested.connect(settings_modal.open_modal)
+
+    update_controller = AppUpdateController(host=window.body, enabled=cfg.auto_update, parent=window)
+    settings_modal.about_tab.auto_update_changed.connect(
+        lambda e: (_save_attr("auto_update", e), update_controller.set_enabled(e))
+    )
 
     deps_state: dict[str, DepResult] = {}
     active_worker: list[DownloadWorker | None] = [None]
@@ -303,6 +310,7 @@ def main() -> int:
         if window.isVisible():
             home_view.focus_input()
         _start_ytdlp_update_check()
+        update_controller.check_now()
 
     setup_view.setup_completed.connect(_open_home)
 
@@ -323,6 +331,7 @@ def main() -> int:
             if window.isVisible():
                 home_view.focus_input()
             _start_ytdlp_update_check()
+        update_controller.check_now()
 
     boot_worker.completed.connect(_on_boot_checked)
 

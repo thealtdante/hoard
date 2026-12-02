@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import sys
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, QUrl
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from baixar import __version__
 from baixar.deps.paths import platform_target
 from baixar.i18n import i18n, tr
+from baixar.settings_ui.widgets import ElidedLabel, ToggleSwitch
 from baixar.theme import ThemePalette, theme_manager
 from baixar.window import recommended_shortcut
 
@@ -95,6 +96,8 @@ def _clipboard_icon(color_hex: str, copied: bool = False) -> QIcon:
 class AboutSettingsTab(QWidget):
     """Minimal real info pane inside Settings -> Sobre."""
 
+    auto_update_changed = Signal(bool)
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._os_name, self._arch = platform_target()
@@ -168,11 +171,26 @@ class AboutSettingsTab(QWidget):
 
         actions.addStretch(1)
         layout.addLayout(actions)
+
+        upd_row = QHBoxLayout()
+        upd_row.setSpacing(10)
+        self._auto_upd_lbl = ElidedLabel(tr("about.auto_update"), self)
+        upd_row.addWidget(self._auto_upd_lbl, 1)
+        self._auto_upd_toggle = ToggleSwitch(checked=True, parent=self)
+        self._auto_upd_toggle.toggled.connect(self.auto_update_changed.emit)
+        upd_row.addWidget(self._auto_upd_toggle, 0, Qt.AlignmentFlag.AlignVCenter)
+        layout.addLayout(upd_row)
+
         layout.addStretch(1)
 
         theme_manager.theme_changed.connect(self.apply_theme)
         i18n.language_changed.connect(self.retranslate_ui)
         self.apply_theme(theme_manager.current)
+
+    def set_auto_update(self, enabled: bool) -> None:
+        self._auto_upd_toggle.blockSignals(True)
+        self._auto_upd_toggle.setChecked(enabled)
+        self._auto_upd_toggle.blockSignals(False)
 
     def retranslate_ui(self, _lang: str = "") -> None:
         self._desc.setText(tr("about.subtitle"))
@@ -183,6 +201,7 @@ class AboutSettingsTab(QWidget):
         self._copy_cmd_btn.setToolTip(tr("about.copy_tip"))
         self._support_btn.setText(f"  {tr('about.support')}")
         self._sites_btn.setText(f"  {tr('about.sites')}")
+        self._auto_upd_lbl.setText(tr("about.auto_update"))
 
     def _copy_toggle_command(self) -> None:
         if getattr(sys, "frozen", False):
@@ -241,4 +260,7 @@ class AboutSettingsTab(QWidget):
             f"  border: 1px solid {pal.border}; border-radius: 8px;"
             "  padding: 0 12px; font-size: 11px; font-weight: 500; }"
             f"QPushButton:hover {{ border-color: {pal.border_strong}; background: {pal.surface_hover}; }}"
+        )
+        self._auto_upd_lbl.setStyleSheet(
+            f"color: {pal.text}; font-size: 12px; font-weight: 500; background: transparent;"
         )

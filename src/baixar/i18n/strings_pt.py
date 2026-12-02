@@ -231,6 +231,16 @@ STRINGS_PT: dict[str, str] = {
     "about.copied_tip": "Comando copiado!",
     "about.support": "Apoiar",
     "about.sites": "Sites suportados",
+    "about.auto_update": "Verificar atualizações automaticamente",
+    # App auto-update popup
+    "upd.title": "Nova versão ({version})",
+    "upd.update_now": "Atualizar agora",
+    "upd.close": "Fechar",
+    "upd.downloading": "Baixando atualização...",
+    "upd.downloading_pct": "Baixando atualização... {pct}%",
+    "upd.restarting": "Atualizado! Reiniciando...",
+    "upd.open_release": "Abrindo página da release...",
+    "upd.error": "Erro ao atualizar: {error}",
     # Downloader stages & errors
     "dl.starting": "Iniciando download...",
     "dl.dest_error": "Não foi possível acessar a pasta de destino: {error}",

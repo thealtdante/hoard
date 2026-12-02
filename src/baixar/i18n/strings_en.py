@@ -231,6 +231,16 @@ STRINGS_EN: dict[str, str] = {
     "about.copied_tip": "Command copied!",
     "about.support": "Support",
     "about.sites": "Supported sites",
+    "about.auto_update": "Check for updates automatically",
+    # App auto-update popup
+    "upd.title": "New version ({version})",
+    "upd.update_now": "Update now",
+    "upd.close": "Close",
+    "upd.downloading": "Downloading update...",
+    "upd.downloading_pct": "Downloading update... {pct}%",
+    "upd.restarting": "Updated! Restarting...",
+    "upd.open_release": "Opening release page...",
+    "upd.error": "Update failed: {error}",
     # Downloader stages & errors
     "dl.starting": "Starting download...",
     "dl.dest_error": "Could not access destination folder: {error}",

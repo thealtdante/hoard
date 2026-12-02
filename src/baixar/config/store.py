@@ -26,6 +26,7 @@ class AppConfig:
     minimize_to_tray: bool = True
     rate_limit: str = ""
     proxy_url: str = ""
+    auto_update: bool = True
     setup_done: bool = False
 
 
@@ -61,6 +62,7 @@ def load_config() -> AppConfig:
             minimize_to_tray=bool(raw.get("minimize_to_tray", True)),
             rate_limit=str(raw.get("rate_limit", "")),
             proxy_url=str(raw.get("proxy_url", "")),
+            auto_update=bool(raw.get("auto_update", True)),
             setup_done=bool(raw.get("setup_done", False)),
         )
     except (OSError, json.JSONDecodeError, ValueError):
