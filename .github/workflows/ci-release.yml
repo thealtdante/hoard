@@ -38,13 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            artifact: Hoard-linux-x86_64
-          - os: windows-latest
-            artifact: Hoard-windows-x86_64.exe
-          - os: macos-latest
-            artifact: Hoard-macos.zip
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -61,29 +55,35 @@ jobs:
       - name: Build standalone binary
         run: python scripts/build_binary.py
 
-      - name: Package artifact (Linux)
+      - name: Package Linux (.bin, .deb, .AppImage)
         if: runner.os == 'Linux'
-        run: mv dist/Hoard dist/${{ matrix.artifact }}
+        run: bash scripts/package_linux.sh dist/Hoard release "${GITHUB_REF_NAME#v}"
 
-      - name: Package artifact (Windows)
+      - name: Package Windows (.exe & setup.exe)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: Move-Item dist/Hoard.exe dist/${{ matrix.artifact }}
+        run: |
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          Move-Item dist/Hoard.exe release/Hoard-windows-x86_64.exe
+          iscc scripts/windows_installer.iss
 
-      - name: Package artifact (macOS)
+      - name: Package macOS (.zip & .dmg)
         if: runner.os == 'macOS'
         run: |
-          cd dist
-          ditto -c -k --sequesterRsrc --keepParent Hoard.app ${{ matrix.artifact }}
+          mkdir -p release dmg_stage
+          cp -R dist/Hoard.app dmg_stage/
+          ln -s /Applications dmg_stage/Applications
+          (cd dist && ditto -c -k --sequesterRsrc --keepParent Hoard.app ../release/Hoard-macos.zip)
+          hdiutil create -volname "Hoard" -srcfolder dmg_stage -ov -format UDZO release/Hoard-macos.dmg
 
-      - name: Upload build artifact
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: dist/${{ matrix.artifact }}
+          name: hoard-${{ runner.os }}
+          path: release/*
 
       - name: Attach to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/${{ matrix.artifact }}
+          files: release/*
