@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
@@ -71,7 +71,8 @@ class GeneralSettingsTab(QWidget):
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
 
-        scroll = QScrollArea(self)
+        self._scroll = QScrollArea(self)
+        scroll = self._scroll
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -390,8 +391,10 @@ class GeneralSettingsTab(QWidget):
         items = install_native_app()
         self._sys_feedback.setText(tr("gen.sys_reg_ok", count=len(items)) if items else tr("gen.sys_reg_fail"))
         self._sys_feedback.show()
+        QTimer.singleShot(0, lambda: self._scroll.ensureWidgetVisible(self._sys_feedback))
 
     def _on_unregister_native(self) -> None:
         removed = uninstall_native_app()
         self._sys_feedback.setText(tr("gen.sys_unreg_ok", count=len(removed)) if removed else tr("gen.sys_unreg_none"))
         self._sys_feedback.show()
+        QTimer.singleShot(0, lambda: self._scroll.ensureWidgetVisible(self._sys_feedback))

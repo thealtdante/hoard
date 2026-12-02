@@ -20,33 +20,61 @@ def _kde_config_tool() -> str | None:
     return None
 
 
+def _run_quiet(cmd: list[str]) -> None:
+    subprocess.run(cmd, capture_output=True, check=False)
+
+
+def _register_kde_dbus() -> None:
+    """Register hoard.desktop Toggle=Ctrl+Alt+H live with KDE kglobalacceld."""
+    for sycoca in ("kbuildsycoca6", "kbuildsycoca5"):
+        if shutil.which(sycoca):
+            _run_quiet([sycoca])
+            break
+    if not shutil.which("gdbus"):
+        return
+    action = "['hoard.desktop', 'Toggle', 'Hoard', 'Mostrar / Ocultar Hoard']"
+    _run_quiet([
+        "gdbus", "call", "--session",
+        "--dest", "org.kde.kglobalaccel",
+        "--object-path", "/kglobalaccel",
+        "--method", "org.kde.KGlobalAccel.doRegister",
+        action,
+    ])
+    # 201326664 = Qt::CTRL (0x04000000) | Qt::ALT (0x08000000) | Qt::Key_H (0x48)
+    _run_quiet([
+        "gdbus", "call", "--session",
+        "--dest", "org.kde.kglobalaccel",
+        "--object-path", "/kglobalaccel",
+        "--method", "org.kde.KGlobalAccel.setShortcut",
+        action, "[201326664]", "4",
+    ])
+
+
+def _unregister_kde_dbus() -> None:
+    if not shutil.which("gdbus"):
+        return
+    _run_quiet([
+        "gdbus", "call", "--session",
+        "--dest", "org.kde.kglobalaccel",
+        "--object-path", "/kglobalaccel",
+        "--method", "org.kde.KGlobalAccel.unregister",
+        "hoard.desktop", "Toggle",
+    ])
+
+
 def register_linux_shortcut(exec_cmd: str) -> None:
     """Register Ctrl+Alt+H -> hoard --toggle in KDE Plasma or GNOME when present."""
     kglobal_cfg = _xdg_config_home() / "kglobalshortcutsrc"
     kwrite = _kde_config_tool()
-    if kwrite and kglobal_cfg.is_file():
-        subprocess.run(
-            [
-                kwrite,
-                "--file",
-                str(kglobal_cfg),
-                "--group",
-                "services",
-                "--group",
-                "hoard.desktop",
-                "--key",
-                "Toggle",
-                "Ctrl+Alt+H",
-            ],
-            capture_output=True,
-            check=False,
-        )
-        if shutil.which("systemctl"):
-            subprocess.run(
-                ["systemctl", "--user", "restart", "plasma-kglobalaccel.service"],
-                capture_output=True,
-                check=False,
-            )
+    desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").upper()
+    if "KDE" in desktop or (kwrite and kglobal_cfg.is_file()):
+        if kwrite and kglobal_cfg.is_file():
+            _run_quiet([
+                kwrite, "--file", str(kglobal_cfg),
+                "--group", "services", "--group", "hoard.desktop",
+                "--key", "Toggle", "Ctrl+Alt+H",
+            ])
+        _register_kde_dbus()
         return
 
     desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").upper()
@@ -118,22 +146,12 @@ def unregister_linux_shortcut() -> None:
     kglobal_cfg = _xdg_config_home() / "kglobalshortcutsrc"
     kwrite = _kde_config_tool()
     if kwrite and kglobal_cfg.is_file():
-        subprocess.run(
-            [
-                kwrite,
-                "--file",
-                str(kglobal_cfg),
-                "--group",
-                "services",
-                "--group",
-                "hoard.desktop",
-                "--key",
-                "Toggle",
-                "--delete",
-            ],
-            capture_output=True,
-            check=False,
-        )
+        _run_quiet([
+            kwrite, "--file", str(kglobal_cfg),
+            "--group", "services", "--group", "hoard.desktop",
+            "--key", "Toggle", "--delete",
+        ])
+    _unregister_kde_dbus()
 
     desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").upper()
     if "XFCE" in desktop and shutil.which("xfconf-query"):
