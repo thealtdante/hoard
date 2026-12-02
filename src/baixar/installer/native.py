@@ -14,6 +14,21 @@ from baixar.assets import icon_path
 from baixar.deps.paths import subprocess_creation_flags
 
 
+def _is_frozen() -> bool:
+    return bool(getattr(sys, "frozen", False))
+
+
+def _launch_target(exe: Path) -> Path:
+    appimage = os.environ.get("APPIMAGE", "").strip()
+    if _is_frozen() and appimage:
+        return Path(appimage)
+    return exe
+
+
+def _exec_line(target: Path) -> str:
+    return f'"{target}"' if _is_frozen() else f'"{target}" -m baixar'
+
+
 def _xdg_data_home() -> Path:
     raw = os.environ.get("XDG_DATA_HOME", "").strip()
     return Path(raw) if raw else (Path.home() / ".local" / "share")
@@ -64,17 +79,24 @@ def _install_linux(python_exe: Path) -> list[Path]:
             shutil.copy2(png_src, png_dst)
             installed.append(png_dst)
 
+    target = _launch_target(python_exe)
+    exec_cmd = _exec_line(target)
     launcher = bin_dir / "hoard"
-    launcher.write_text(
-        f'#!/usr/bin/env sh\nexec "{python_exe}" -m baixar "$@"\n',
-        encoding="utf-8",
-    )
-    launcher.chmod(launcher.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    try:
+        same_file = launcher.exists() and launcher.resolve() == target.resolve()
+    except OSError:
+        same_file = False
+    if not same_file:
+        launcher.write_text(
+            f'#!/usr/bin/env sh\nexec {exec_cmd} "$@"\n',
+            encoding="utf-8",
+        )
+        launcher.chmod(launcher.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     installed.append(launcher)
 
     desktop_file = apps_dir / "hoard.desktop"
     desktop_file.write_text(
-        _linux_desktop_entry(f'"{python_exe}" -m baixar'),
+        _linux_desktop_entry(exec_cmd),
         encoding="utf-8",
     )
     installed.append(desktop_file)
@@ -135,7 +157,7 @@ def _install_macos(python_exe: Path) -> list[Path]:
 
     exec_file = macos_dir / "Hoard"
     exec_file.write_text(
-        f'#!/usr/bin/env sh\nexec "{python_exe}" -m baixar "$@"\n',
+        f'#!/usr/bin/env sh\nexec {_exec_line(python_exe)} "$@"\n',
         encoding="utf-8",
     )
     exec_file.chmod(exec_file.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
@@ -171,8 +193,13 @@ def _install_windows(python_exe: Path) -> list[Path]:
     start_menu = appdata / "Microsoft" / "Windows" / "Start Menu" / "Programs"
     start_menu.mkdir(parents=True, exist_ok=True)
 
-    pythonw = python_exe.with_name("pythonw.exe")
-    target_exe = pythonw if pythonw.is_file() else python_exe
+    if _is_frozen():
+        target_exe = python_exe
+        win_args = ""
+    else:
+        pythonw = python_exe.with_name("pythonw.exe")
+        target_exe = pythonw if pythonw.is_file() else python_exe
+        win_args = "-m baixar"
     shortcut = start_menu / "Hoard.lnk"
 
     icon_dst = appdata / "Hoard" / "hoard.ico"
@@ -188,12 +215,13 @@ def _install_windows(python_exe: Path) -> list[Path]:
     ps_script = (
         "$s=(New-Object -COM WScript.Shell).CreateShortcut('{lnk}');"
         "$s.TargetPath='{exe}';"
-        "$s.Arguments='-m baixar';"
+        "$s.Arguments='{args}';"
         "$s.IconLocation='{ico}';"
         "$s.Save()"
     ).format(
         lnk=str(shortcut).replace("'", "''"),
         exe=str(target_exe).replace("'", "''"),
+        args=win_args,
         ico=str(icon_dst).replace("'", "''"),
     )
     if shutil.which("powershell"):
