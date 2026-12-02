@@ -63,9 +63,18 @@ def main() -> int:
         cmd.append("--onefile")
 
     if system == "linux":
-        xcb_cursor = _find_linux_shared_lib("libxcb-cursor.so.0")
-        if xcb_cursor is not None:
-            cmd += ["--add-binary", f"{xcb_cursor}{sep}."]
+        x11_libs = (
+            "libxcb-cursor.so.0",
+            "libxcb-icccm.so.4",
+            "libxcb-image.so.0",
+            "libxcb-keysyms.so.1",
+            "libxcb-render-util.so.0",
+            "libxkbcommon-x11.so.0",
+        )
+        for soname in x11_libs:
+            lib_path = _find_linux_shared_lib(soname)
+            if lib_path is not None:
+                cmd += ["--add-binary", f"{lib_path}{sep}."]
 
     icon_png = ICONS_DIR / "app-icon-3d.png"
     if icon_png.is_file():
