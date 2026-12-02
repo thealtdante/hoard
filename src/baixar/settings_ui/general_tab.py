@@ -73,8 +73,12 @@ class GeneralSettingsTab(QWidget):
         layout.setSpacing(14)
 
         # 1. Salvar em & Pasta de cache
-        self._path_edit, folder_btn = self._build_folder_row("Salvar em", self._download_dir, self._pick_folder, body, layout)
-        self._cache_edit, cache_btn = self._build_folder_row("Pasta de cache (temporários)", self._cache_dir, self._pick_cache_folder, body, layout)
+        self._path_edit, folder_btn = self._build_folder_row(
+            "Salvar em", self._download_dir, self._pick_folder, self._commit_download_path, body, layout
+        )
+        self._cache_edit, cache_btn = self._build_folder_row(
+            "Pasta de cache (temporários)", self._cache_dir, self._pick_cache_folder, self._commit_cache_path, body, layout
+        )
         del folder_btn, cache_btn
 
         layout.addWidget(self._make_divider())
@@ -252,8 +256,8 @@ class GeneralSettingsTab(QWidget):
         self._turbo_desc.setStyleSheet(f"color: {pal.text_subtle}; font-size: 11px; background: transparent;")
         self._sys_feedback.setStyleSheet(f"color: {pal.text_muted}; font-size: 11px; background: transparent;")
         edit_style = (
-            f"QLineEdit {{ background: {pal.surface_alt}; color: {pal.text};"
-            f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 10px; font-size: 12px; }}"
+            f"QLineEdit {{ background: {pal.surface_alt}; color: {pal.text}; border: 1px solid {pal.border}; border-radius: 7px; padding: 0 10px; font-size: 12px; }}"
+            f"QLineEdit:focus {{ border-color: {pal.border_strong}; }}"
         )
         self._path_edit.setStyleSheet(edit_style)
         self._cache_edit.setStyleSheet(edit_style)
@@ -286,20 +290,15 @@ class GeneralSettingsTab(QWidget):
         )
 
     def _build_folder_row(
-        self,
-        label_text: str,
-        initial: Path,
-        on_pick,
-        parent: QWidget,
-        layout: QVBoxLayout,
+        self, label_text: str, initial: Path, on_pick, on_commit, parent: QWidget, layout: QVBoxLayout
     ) -> tuple[QLineEdit, FolderIconButton]:
         layout.addWidget(self._make_label(label_text))
         row = QHBoxLayout()
         row.setSpacing(8)
         edit = QLineEdit(str(initial), parent)
-        edit.setReadOnly(True)
         edit.setFixedHeight(32)
         edit.setToolTip(str(initial))
+        edit.editingFinished.connect(on_commit)
         row.addWidget(edit, 1)
         btn = FolderIconButton(parent)
         btn.clicked.connect(on_pick)
@@ -345,18 +344,42 @@ class GeneralSettingsTab(QWidget):
     def _pick_folder(self) -> None:
         chosen = QFileDialog.getExistingDirectory(self, "Escolher pasta de destino", str(self._download_dir))
         if chosen:
-            self._download_dir = Path(chosen)
+            self._set_download_dir(Path(chosen))
+
+    def _commit_download_path(self) -> None:
+        raw = self._path_edit.text().strip()
+        if not raw:
             self._path_edit.setText(str(self._download_dir))
-            self._path_edit.setToolTip(str(self._download_dir))
-            self.download_dir_changed.emit(self._download_dir)
+            return
+        self._set_download_dir(Path(raw).expanduser())
+
+    def _set_download_dir(self, path: Path) -> None:
+        changed = path != self._download_dir
+        self._download_dir = path
+        self._sync_path_edit(self._path_edit, path)
+        if changed:
+            self.download_dir_changed.emit(path)
 
     def _pick_cache_folder(self) -> None:
         chosen = QFileDialog.getExistingDirectory(self, "Escolher pasta de cache", str(self._cache_dir))
         if chosen:
-            self._cache_dir = temp_work_dir(chosen)
-            self._cache_edit.setText(str(self._cache_dir))
-            self._cache_edit.setToolTip(str(self._cache_dir))
-            self.cache_dir_changed.emit(self._cache_dir)
+            self._set_cache_dir(chosen)
+
+    def _commit_cache_path(self) -> None:
+        raw = self._cache_edit.text().strip()
+        self._set_cache_dir(str(Path(raw).expanduser()) if raw else "")
+
+    def _set_cache_dir(self, raw_dir: str) -> None:
+        resolved = temp_work_dir(raw_dir)
+        changed = resolved != self._cache_dir
+        self._cache_dir = resolved
+        self._sync_path_edit(self._cache_edit, resolved)
+        if changed:
+            self.cache_dir_changed.emit(resolved)
+
+    def _sync_path_edit(self, edit: QLineEdit, path: Path) -> None:
+        edit.setText(str(path))
+        edit.setToolTip(str(path))
 
     def _on_turbo_toggled(self, checked: bool) -> None:
         self._sync_turbo_warning()
