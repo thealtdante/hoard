@@ -69,6 +69,7 @@ def main() -> int:
             "libxcb-image.so.0",
             "libxcb-keysyms.so.1",
             "libxcb-render-util.so.0",
+            "libxcb-shape.so.0",
             "libxkbcommon-x11.so.0",
         )
         for soname in x11_libs:
