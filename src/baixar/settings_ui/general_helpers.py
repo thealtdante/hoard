@@ -5,9 +5,11 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
+from baixar.settings_ui.presets import build_general_styles
 from baixar.settings_ui.widgets import FolderIconButton, SelectBox
+from baixar.theme import ThemePalette
 
 
 def build_folder_row(
@@ -72,3 +74,38 @@ def set_combo_value(combo: SelectBox, value: str) -> None:
         combo.blockSignals(True)
         combo.setCurrentIndex(idx)
         combo.blockSignals(False)
+
+
+def apply_general_theme(
+    pal: ThemePalette,
+    labels: list[QLabel],
+    sublabels: list[QLabel],
+    dividers: list[QFrame],
+    combos: list[SelectBox],
+    edits: tuple[QLineEdit, ...],
+    buttons: tuple[QPushButton, ...],
+    turbo_desc: QLabel,
+    sys_feedback: QLabel,
+    turbo_warn: QFrame,
+    turbo_warn_lbl: QLabel,
+    install_aria_btn: QPushButton,
+) -> None:
+    """Apply active ThemePalette styles to GeneralSettingsTab widgets."""
+    for lbl in labels:
+        lbl.setStyleSheet(f"color: {pal.text}; font-size: 12px; font-weight: 500; background: transparent;")
+    for sub in sublabels:
+        sub.setStyleSheet(f"color: {pal.text_subtle}; font-size: 10px; background: transparent;")
+    for div in dividers:
+        div.setStyleSheet(f"background: {pal.divider}; border: none;")
+    turbo_desc.setStyleSheet(f"color: {pal.text_subtle}; font-size: 11px; background: transparent;")
+    sys_feedback.setStyleSheet(f"color: {pal.text_muted}; font-size: 11px; background: transparent;")
+    styles = build_general_styles(pal)
+    for edit in edits:
+        edit.setStyleSheet(styles["edit"])
+    for combo in combos:
+        combo.setStyleSheet(styles["combo"])
+    for btn in buttons:
+        btn.setStyleSheet(styles["btn"])
+    turbo_warn.setStyleSheet(styles["warn_frame"])
+    turbo_warn_lbl.setStyleSheet("color: #F5A623; font-size: 11px; background: transparent;")
+    install_aria_btn.setStyleSheet(styles["warn_btn"])

@@ -87,6 +87,7 @@ def build_general_styles(pal: ThemePalette) -> dict[str, str]:
             f"QPushButton {{ background: {pal.surface_alt}; color: {pal.text_muted};"
             f"  border: 1px solid {pal.border}; border-radius: 7px; padding: 0 10px; font-size: 11px; }}"
             f"QPushButton:hover {{ color: {pal.text}; border-color: {pal.border_strong}; background: {pal.surface_hover}; }}"
+            f"QPushButton:disabled {{ color: {pal.text_subtle}; background: {pal.bg}; border-color: {pal.divider}; }}"
         ),
         "warn_frame": f"QFrame#TurboWarn {{ background: {pal.surface_alt}; border: 1px solid #F5A623; border-radius: 8px; }}",
         "warn_btn": (

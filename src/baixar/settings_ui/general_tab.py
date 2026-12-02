@@ -21,8 +21,9 @@ from PySide6.QtWidgets import (
 from baixar.config import AppConfig
 from baixar.deps.paths import temp_work_dir
 from baixar.i18n import i18n, tr
-from baixar.installer import install_native_app, uninstall_native_app
+from baixar.installer import install_native_app, is_native_installed, uninstall_native_app
 from baixar.settings_ui.general_helpers import (
+    apply_general_theme,
     build_folder_row,
     labeled_col,
     make_combo,
@@ -31,7 +32,6 @@ from baixar.settings_ui.general_helpers import (
 )
 from baixar.settings_ui.presets import (
     audio_quality_presets,
-    build_general_styles,
     cookies_presets,
     default_downloads_dir,
     filename_presets,
@@ -221,6 +221,7 @@ class GeneralSettingsTab(QWidget):
 
         theme_manager.theme_changed.connect(self.apply_theme)
         i18n.language_changed.connect(self.retranslate_ui)
+        self._sync_native_buttons()
         self.apply_theme(theme_manager.current)
 
     @property
@@ -256,6 +257,7 @@ class GeneralSettingsTab(QWidget):
             toggle.setChecked(val)
             toggle.blockSignals(False)
         self._sync_turbo_warning()
+        self._sync_native_buttons()
 
     def retranslate_ui(self) -> None:
         self._save_lbl.setText(tr("gen.save_in"))
@@ -275,39 +277,24 @@ class GeneralSettingsTab(QWidget):
         self._reg_btn.setText(tr("gen.sys_reg"))
         self._unreg_btn.setText(tr("gen.sys_unreg"))
 
-        refresh_combo_labels(self._mode_combo, [("video", tr("home.video")), ("audio", tr("home.audio"))])
-        refresh_combo_labels(self._quality_combo, video_quality_presets())
-        refresh_combo_labels(self._audio_qual_combo, audio_quality_presets())
-        refresh_combo_labels(self._name_combo, filename_presets())
-        refresh_combo_labels(self._cookies_combo, cookies_presets())
+        for combo, items in (
+            (self._mode_combo, [("video", tr("home.video")), ("audio", tr("home.audio"))]),
+            (self._quality_combo, video_quality_presets()), (self._audio_qual_combo, audio_quality_presets()),
+            (self._name_combo, filename_presets()), (self._cookies_combo, cookies_presets()),
+        ):
+            refresh_combo_labels(combo, items)
 
     def set_aria2_available(self, available: bool) -> None:
         self._aria2_available = available
         self._sync_turbo_warning()
+        self._sync_native_buttons()
 
     def set_aria2_installing(self, busy: bool) -> None:
         self._install_aria_btn.setEnabled(not busy)
         self._install_aria_btn.setText(tr("gen.installing") if busy else tr("gen.install_now"))
 
     def apply_theme(self, pal: ThemePalette) -> None:
-        for lbl in self._labels:
-            lbl.setStyleSheet(f"color: {pal.text}; font-size: 12px; font-weight: 500; background: transparent;")
-        for sub in self._sublabels:
-            sub.setStyleSheet(f"color: {pal.text_subtle}; font-size: 10px; background: transparent;")
-        for div in self._dividers:
-            div.setStyleSheet(f"background: {pal.divider}; border: none;")
-        self._turbo_desc.setStyleSheet(f"color: {pal.text_subtle}; font-size: 11px; background: transparent;")
-        self._sys_feedback.setStyleSheet(f"color: {pal.text_muted}; font-size: 11px; background: transparent;")
-        styles = build_general_styles(pal)
-        self._path_edit.setStyleSheet(styles["edit"])
-        self._cache_edit.setStyleSheet(styles["edit"])
-        for combo in self._combos:
-            combo.setStyleSheet(styles["combo"])
-        for btn in (self._reg_btn, self._unreg_btn):
-            btn.setStyleSheet(styles["btn"])
-        self._turbo_warn.setStyleSheet(styles["warn_frame"])
-        self._turbo_warn_lbl.setStyleSheet("color: #F5A623; font-size: 11px; background: transparent;")
-        self._install_aria_btn.setStyleSheet(styles["warn_btn"])
+        apply_general_theme(pal, self._labels, self._sublabels, self._dividers, self._combos, (self._path_edit, self._cache_edit), (self._reg_btn, self._unreg_btn), self._turbo_desc, self._sys_feedback, self._turbo_warn, self._turbo_warn_lbl, self._install_aria_btn)
 
     def _build_folder_row(self, label_text: str, initial: Path, on_pick, on_commit, parent: QWidget, layout: QVBoxLayout) -> tuple[QLabel, QLineEdit, object]:
         lbl = self._make_label(label_text)
@@ -382,19 +369,30 @@ class GeneralSettingsTab(QWidget):
 
     def _on_turbo_toggled(self, checked: bool) -> None:
         self._sync_turbo_warning()
+        self._sync_native_buttons()
         self.turbo_changed.emit(checked)
 
     def _sync_turbo_warning(self) -> None:
         self._turbo_warn.setVisible(self._turbo_toggle.isChecked() and not self._aria2_available)
 
+    def _sync_native_buttons(self) -> None:
+        installed = is_native_installed()
+        self._reg_btn.setEnabled(not installed)
+        self._unreg_btn.setEnabled(installed)
+
     def _on_register_native(self) -> None:
+        if is_native_installed():
+            self._sync_native_buttons()
+            return
         items = install_native_app()
+        self._sync_native_buttons()
         self._sys_feedback.setText(tr("gen.sys_reg_ok", count=len(items)) if items else tr("gen.sys_reg_fail"))
         self._sys_feedback.show()
         QTimer.singleShot(0, lambda: self._scroll.ensureWidgetVisible(self._sys_feedback))
 
     def _on_unregister_native(self) -> None:
         removed = uninstall_native_app()
+        self._sync_native_buttons()
         self._sys_feedback.setText(tr("gen.sys_unreg_ok", count=len(removed)) if removed else tr("gen.sys_unreg_none"))
         self._sys_feedback.show()
         QTimer.singleShot(0, lambda: self._scroll.ensureWidgetVisible(self._sys_feedback))
