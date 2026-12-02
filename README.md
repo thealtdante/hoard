@@ -20,7 +20,15 @@ Baixe a versão pronta para o seu sistema na página de [**Releases**](https://g
 - **Motor completo:** `yt-dlp[curl-cffi]` com pareamento automático de `--impersonate`, `ffmpeg`/`ffprobe`, `mutagen`, detecção automática de runtime JS (`deno`, `node`, `bun`, `qjs`) e modo Turbo via `aria2c`.
 - **Download único ou em lote:** suporte a links diretos ou arquivos `.txt` (com arrastar e soltar) e resumo detalhado por item ao finalizar.
 - **Modo Avançado:** cookies do navegador, recorte com detecção automática de duração, legendas, capa/metadados, SponsorBlock, playlist e seleção de codec.
-- **Multiplataforma e configurável:** pasta de destino e pasta de cache configuráveis, 5 temas em tempo real, ícone na bandeja, registro nativo no sistema e logs rotativos locais.
+- **Multiplataforma e configurável:** bilíngue (PT-BR / EN), pasta de destino e cache configuráveis, 5 temas em tempo real, auto-update integrado, ícone na bandeja, registro nativo no sistema e logs rotativos locais.
+
+## Sites testados
+
+Testados na prática (além de [+1.000 outros sites suportados pelo yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md), incluindo plataformas +18):
+
+- **Vídeo & Social:** YouTube, TikTok, Instagram, X (Twitter), Facebook, Reddit, Pinterest, Twitch, Kick, VK
+- **Áudio & Música:** YouTube Music, SoundCloud, Bandcamp, Mixcloud
+- **Plataformas & Arquivo:** Dailymotion, Bilibili, Rumble *(com cookies do navegador)*, Odysee, PeerTube, Niconico, BitChute, TED, Internet Archive
 
 ## Executando a partir do código-fonte
 
@@ -29,6 +37,8 @@ python -m venv .venv
 .venv/bin/pip install -e .
 .venv/bin/python -m baixar
 ```
+
+> Em distribuições Linux minimalistas sem ambiente desktop X11 completo (Ubuntu/Debian server ou VM), instale antes as libs do Qt6: `sudo apt install libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxkbcommon-x11-0`.
 
 ## Testes
 
