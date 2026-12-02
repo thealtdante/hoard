@@ -51,7 +51,7 @@ class FormatPicker(QWidget):
         layout.addWidget(self._mode_frame)
 
         # Format section label + chips row
-        self._fmt_header = QLabel("FORMATO", self)
+        self._fmt_header = QLabel(tr("home.format"), self)
         layout.addWidget(self._fmt_header)
 
         self._chips_container = QWidget(self)
@@ -71,7 +71,7 @@ class FormatPicker(QWidget):
     def _retranslate(self) -> None:
         self._video_btn.setText(tr("home.video"))
         self._audio_btn.setText(tr("home.audio"))
-        self._fmt_label.setText(tr("home.format"))
+        self._fmt_header.setText(tr("home.format"))
 
     def apply_theme(self, pal: ThemePalette) -> None:
         self._mode_frame.setStyleSheet(
