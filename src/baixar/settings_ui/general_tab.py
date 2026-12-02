@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -37,7 +38,7 @@ from baixar.settings_ui.presets import (
     language_presets,
     video_quality_presets,
 )
-from baixar.settings_ui.widgets import SelectBox, ToggleSwitch
+from baixar.settings_ui.widgets import ElidedLabel, SelectBox, ToggleSwitch
 from baixar.theme import ThemePalette, theme_manager
 
 
@@ -78,6 +79,7 @@ class GeneralSettingsTab(QWidget):
         scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
 
         body = QWidget(scroll)
+        body.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         body.setStyleSheet("background: transparent;")
         layout = QVBoxLayout(body)
         layout.setContentsMargins(0, 0, 4, 0)
@@ -93,11 +95,12 @@ class GeneralSettingsTab(QWidget):
         # Language selector (PT-BR / EN)
         lang_row = QHBoxLayout()
         lang_row.setSpacing(10)
-        self._lang_lbl = self._make_label(tr("gen.language"))
+        self._lang_lbl = self._make_label(tr("gen.language"), elided=True)
         lang_row.addWidget(self._lang_lbl, 1)
         self._lang_combo = self._make_combo(language_presets(), body)
         self._lang_combo.setSizeAdjustPolicy(SelectBox.SizeAdjustPolicy.AdjustToContents)
-        self._lang_combo.setMinimumWidth(195)
+        self._lang_combo.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self._lang_combo.setMinimumWidth(185)
         self._lang_combo.currentIndexChanged.connect(self._on_lang_selected)
         lang_row.addWidget(self._lang_combo)
         layout.addLayout(lang_row)
@@ -111,15 +114,9 @@ class GeneralSettingsTab(QWidget):
         self._mode_combo = self._make_combo([("video", tr("home.video")), ("audio", tr("home.audio"))], body)
         self._vfmt_combo = self._make_combo([(f, f) for f in ("MP4", "MKV", "WEBM", "MOV")], body)
         self._afmt_combo = self._make_combo([(f, f) for f in ("MP3", "M4A", "OPUS", "FLAC", "WAV")], body)
-        self._mode_combo.currentIndexChanged.connect(
-            lambda: self.default_mode_changed.emit(str(self._mode_combo.currentData()))
-        )
-        self._vfmt_combo.currentIndexChanged.connect(
-            lambda: self.default_format_changed.emit("video", str(self._vfmt_combo.currentData()))
-        )
-        self._afmt_combo.currentIndexChanged.connect(
-            lambda: self.default_format_changed.emit("audio", str(self._afmt_combo.currentData()))
-        )
+        self._mode_combo.currentIndexChanged.connect(lambda: self.default_mode_changed.emit(str(self._mode_combo.currentData())))
+        self._vfmt_combo.currentIndexChanged.connect(lambda: self.default_format_changed.emit("video", str(self._vfmt_combo.currentData())))
+        self._afmt_combo.currentIndexChanged.connect(lambda: self.default_format_changed.emit("audio", str(self._afmt_combo.currentData())))
         for combo in (self._mode_combo, self._vfmt_combo, self._afmt_combo):
             defaults_row.addWidget(combo, 1)
         layout.addLayout(defaults_row)
@@ -156,9 +153,10 @@ class GeneralSettingsTab(QWidget):
         turbo_row.setSpacing(10)
         turbo_text = QVBoxLayout()
         turbo_text.setSpacing(2)
-        self._turbo_lbl = self._make_label(tr("gen.turbo"))
+        self._turbo_lbl = self._make_label(tr("gen.turbo"), elided=True)
         turbo_text.addWidget(self._turbo_lbl)
         self._turbo_desc = QLabel(tr("gen.turbo_desc"), body)
+        self._turbo_desc.setWordWrap(True)
         turbo_text.addWidget(self._turbo_desc)
         turbo_row.addLayout(turbo_text, 1)
         self._turbo_toggle = ToggleSwitch(checked=True, parent=body)
@@ -185,7 +183,7 @@ class GeneralSettingsTab(QWidget):
 
         tray_row = QHBoxLayout()
         tray_row.setSpacing(10)
-        self._tray_lbl = self._make_label(tr("gen.tray"))
+        self._tray_lbl = self._make_label(tr("gen.tray"), elided=True)
         tray_row.addWidget(self._tray_lbl, 1)
         self._tray_toggle = ToggleSwitch(checked=True, parent=body)
         self._tray_toggle.toggled.connect(self.minimize_to_tray_changed.emit)
@@ -196,13 +194,14 @@ class GeneralSettingsTab(QWidget):
 
         sys_row = QHBoxLayout()
         sys_row.setSpacing(8)
-        self._sys_lbl = self._make_label(tr("gen.sys_integ"))
+        self._sys_lbl = self._make_label(tr("gen.sys_integ"), elided=True)
         sys_row.addWidget(self._sys_lbl, 1)
         self._reg_btn = QPushButton(tr("gen.sys_reg"), body)
         self._unreg_btn = QPushButton(tr("gen.sys_unreg"), body)
         for btn in (self._reg_btn, self._unreg_btn):
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setFixedHeight(26)
+            btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
             btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._reg_btn.clicked.connect(self._on_register_native)
         self._unreg_btn.clicked.connect(self._on_unregister_native)
@@ -211,6 +210,7 @@ class GeneralSettingsTab(QWidget):
         layout.addLayout(sys_row)
 
         self._sys_feedback = QLabel("", body)
+        self._sys_feedback.setWordWrap(True)
         self._sys_feedback.hide()
         layout.addWidget(self._sys_feedback)
 
@@ -302,21 +302,19 @@ class GeneralSettingsTab(QWidget):
         self._cache_edit.setStyleSheet(styles["edit"])
         for combo in self._combos:
             combo.setStyleSheet(styles["combo"])
-        self._reg_btn.setStyleSheet(styles["btn"])
-        self._unreg_btn.setStyleSheet(styles["btn"])
+        for btn in (self._reg_btn, self._unreg_btn):
+            btn.setStyleSheet(styles["btn"])
         self._turbo_warn.setStyleSheet(styles["warn_frame"])
         self._turbo_warn_lbl.setStyleSheet("color: #F5A623; font-size: 11px; background: transparent;")
         self._install_aria_btn.setStyleSheet(styles["warn_btn"])
 
-    def _build_folder_row(
-        self, label_text: str, initial: Path, on_pick, on_commit, parent: QWidget, layout: QVBoxLayout
-    ) -> tuple[QLabel, QLineEdit, object]:
+    def _build_folder_row(self, label_text: str, initial: Path, on_pick, on_commit, parent: QWidget, layout: QVBoxLayout) -> tuple[QLabel, QLineEdit, object]:
         lbl = self._make_label(label_text)
         edit, btn = build_folder_row(lbl, initial, on_pick, on_commit, parent, layout)
         return lbl, edit, btn
 
     def _labeled_col(self, sub_text: str, widget: QWidget, parent: QWidget) -> tuple[QLabel, QVBoxLayout]:
-        sub = QLabel(sub_text, parent)
+        sub = ElidedLabel(sub_text, parent)
         self._sublabels.append(sub)
         return sub, labeled_col(sub, widget)
 
@@ -325,8 +323,8 @@ class GeneralSettingsTab(QWidget):
         self._combos.append(combo)
         return combo
 
-    def _make_label(self, text: str) -> QLabel:
-        lbl = QLabel(text, self)
+    def _make_label(self, text: str, elided: bool = False) -> QLabel:
+        lbl = ElidedLabel(text, self) if elided else QLabel(text, self)
         self._labels.append(lbl)
         return lbl
 
