@@ -53,6 +53,8 @@ def main() -> int:
         "yt_dlp",
         "--collect-all",
         "curl_cffi",
+        "--collect-all",
+        "certifi",
         "--hidden-import",
         "mutagen",
     ]

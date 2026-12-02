@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from PySide6.QtCore import QThread, Signal
 
 from baixar import __version__
+from baixar.config import default_ssl_context, get_logger
 
 RELEASES_LATEST_API = "https://api.github.com/repos/thealtdante/hoard/releases/latest"
 
@@ -96,9 +97,10 @@ class AppUpdateCheckWorker(QThread):
             },
         )
         try:
-            with urllib.request.urlopen(req, timeout=8) as resp:
+            with urllib.request.urlopen(req, timeout=8, context=default_ssl_context()) as resp:
                 payload = json.loads(resp.read().decode("utf-8", errors="replace"))
-        except (OSError, urllib.error.URLError, json.JSONDecodeError, ValueError):
+        except (OSError, urllib.error.URLError, json.JSONDecodeError, ValueError) as exc:
+            get_logger().warning("App update check failed: %s", exc)
             return
 
         if not isinstance(payload, dict) or payload.get("draft") or payload.get("prerelease"):

@@ -15,6 +15,7 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
 from baixar import __version__
+from baixar.config import default_ssl_context
 from baixar.deps.paths import subprocess_creation_flags
 from baixar.updater.checker import AppReleaseInfo
 
@@ -68,7 +69,7 @@ class AppUpdateDownloadWorker(QThread):
         tmp_dir = Path(tempfile.mkdtemp(prefix="hoard-upd-", dir=str(target.parent)))
         tmp_file = tmp_dir / (self._release.asset_name or target.name)
         try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
+            with urllib.request.urlopen(req, timeout=30, context=default_ssl_context()) as resp:
                 total = int(resp.headers.get("Content-Length") or 0)
                 downloaded = 0
                 with tmp_file.open("wb") as fh:

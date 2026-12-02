@@ -12,6 +12,7 @@ import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
+from baixar.config import default_ssl_context
 from baixar.deps.paths import (
     executable_name,
     make_executable,
@@ -27,7 +28,7 @@ _USER_AGENT = "Hoard/0.1 (+https://github.com/hoard-app)"
 
 def _download_file(url: str, dest: Path, on_progress: ProgressCallback | None) -> None:
     req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
-    with urllib.request.urlopen(req, timeout=30) as resp, dest.open("wb") as out:
+    with urllib.request.urlopen(req, timeout=30, context=default_ssl_context()) as resp, dest.open("wb") as out:
         total = int(resp.headers.get("Content-Length") or 0)
         downloaded = 0
         chunk_size = 64 * 1024

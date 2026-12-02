@@ -11,6 +11,7 @@ from collections.abc import Callable
 
 from PySide6.QtCore import QThread, Signal
 
+from baixar.config import default_ssl_context
 from baixar.deps.checker import DEPENDENCY_SPECS, check_dependency
 from baixar.deps.installer import _install_yt_dlp
 from baixar.deps.paths import managed_bin_dir, subprocess_creation_flags
@@ -38,7 +39,7 @@ def check_yt_dlp_update(current_version: str) -> str | None:
         headers={"User-Agent": _USER_AGENT, "Accept": "application/vnd.github+json"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=4.0) as resp:
+        with urllib.request.urlopen(req, timeout=4.0, context=default_ssl_context()) as resp:
             data = json.loads(resp.read().decode("utf-8", errors="replace"))
     except (OSError, urllib.error.URLError, json.JSONDecodeError, ValueError):
         return None
