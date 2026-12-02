@@ -7,13 +7,24 @@ from baixar.updater.checker import (
     parse_version_tuple,
     select_release_asset,
 )
-from baixar.updater.controller import AppUpdateController
-from baixar.updater.dialog import AppUpdateDialog
 from baixar.updater.installer import (
     AppUpdateDownloadWorker,
     relaunch_updated_binary,
     resolve_self_update_target,
 )
+
+
+def __getattr__(name: str):
+    if name == "AppUpdateController":
+        from baixar.updater.controller import AppUpdateController
+
+        return AppUpdateController
+    if name == "AppUpdateDialog":
+        from baixar.updater.dialog import AppUpdateDialog
+
+        return AppUpdateDialog
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = [
     "AppReleaseInfo",

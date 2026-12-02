@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from baixar.updater import is_newer_version, parse_version_tuple, select_release_asset
+from baixar.updater.checker import is_newer_version, parse_version_tuple, select_release_asset
 
 
 class TestVersionComparison(unittest.TestCase):
