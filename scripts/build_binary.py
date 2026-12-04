@@ -55,6 +55,8 @@ def main() -> int:
         "curl_cffi",
         "--collect-all",
         "certifi",
+        "--collect-all",
+        "truststore",
         "--hidden-import",
         "mutagen",
     ]

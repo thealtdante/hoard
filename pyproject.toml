@@ -12,6 +12,7 @@ dependencies = [
     "yt-dlp[curl-cffi]>=2025.1",
     "mutagen>=1.47",
     "certifi>=2024.0",
+    "truststore>=0.10",
 ]
 
 [project.gui-scripts]
