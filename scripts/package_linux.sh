@@ -3,11 +3,11 @@ set -euo pipefail
 
 BIN_PATH="${1:-dist/Hoard}"
 OUT_DIR="${2:-release}"
-RAW_VER="${3:-0.1.4}"
+RAW_VER="${3:-0.1.5}"
 if [[ "$RAW_VER" =~ ^[0-9] ]]; then
   VERSION="$RAW_VER"
 else
-  VERSION="0.1.4"
+  VERSION="0.1.5"
 fi
 ICON_SRC="src/baixar/assets/icons/app-icon-3d.png"
 
